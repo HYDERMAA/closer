@@ -1,0 +1,6 @@
+interface:
+  display_name: "Closer"
+  short_description: "Give your AI a task. It gets it done, start to finish, with proof."
+  default_prompt: "Use Closer: write what done means, work through it step by step, prove each step and report with evidence."
+policy:
+  allow_implicit_invocation: true

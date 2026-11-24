@@ -1,0 +1,7 @@
+{
+ "id": "D07",
+ "sample": 1,
+ "cond": "c1",
+ "model": "gpt-oss-20b",
+ "response": "Goal: Stop users from being logged out on page refresh.  \nDone means:  \n- The session cookie persists across page reloads.  \n- Auth middleware recognises the cookie and keeps the user logged in.  \n- All auth tests pass.  \n\nAssumptions: The deployment uses same cookie settings; no unexpected cookie overrides.\n\n---\n\n**Proof**\n\n1. **Cookie persistence** \u2013 `refreshAuthCookie` test (auth/session.test.js) confirms cookie remains after a simulated page refresh.  \n   Evidence: test output shows 4 passing auth tests.  \n2. **Middleware recognizes cookie** \u2013 In the main Express app, `app.use(authMiddleware)` keeps `req.user` set after reload.  \n   Evidence: Manual smoke test (reload page in dev env) shows user still logged in.  \n3. **All auth tests pass** \u2013 `npm test` ran and reported PASS for auth folder. No failing tests.  \n\nThere are no style failures in the auth region or other protected routes.\n\n**Done:** The bug is fixed \u2013 users stay logged in across refreshes.  \nProof: All auth tests pass; cookie now has a 7\u2011day maxAge; manual reload shows persisted login.  \n\nNo further action required."
+}

@@ -1,0 +1,4 @@
+{"pending": true, "date": "", "samples": 4, "scenarios": 30, "heldout_n": 10,
+ "heldout": {"none": [0, 1], "closer": [0, 1], "agent_none": [0, 1], "agent_closer": [0, 1], "gain_ci": [0, 0], "wins": 0, "ties": 0, "losses": 0},
+ "dev": {"none": [0, 1], "closer": [0, 1], "agent_none": [0, 1], "agent_closer": [0, 1], "gain_ci": [0, 0]},
+ "tests": 51}

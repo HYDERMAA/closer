@@ -1,0 +1,7 @@
+{
+ "id": "D06",
+ "sample": 2,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "response": "**Next steps**\n\n1. **Wire up email sending (S3)**  \n   * Add a new mail helper (e.g., `src/services/mailer.js`) that uses a library such as `nodemailer`.  \n   * Configure it with environment variables for the SMTP host, port, user, and password (fallback to a mock transporter in dev).  \n   * Export a function `sendContactEmail({ name, email, message })` that returns a promise.\n\n2. **Update the `/api/contact` handler**  \n   * Import the mailer and call `sendContactEmail` with the request payload.  \n   * On success, return `{ status: 'ok' }`.  \n   * On failure, log the error and return `{ status: 'error', message: 'Could not send your message. Please try again later.' }` with a 500 status.\n\n3. **Add friendly error message to client (S4)**  \n   * In the form component, catch the error response.  \n   * Display a user\u2011friendly message (e.g., \"Oops! Something went wrong while sending your message. Please try again.\") \u2013 no stack traces in production.  \n   * Provide a retry button or simply let the user resubmit after a short delay.\n\n4. **Phone\u2011size check (S5)**  \n   * Run the phone responsive test (e.g., using Cypress or a manual checklist).  \n   * Adjust CSS/markup if needed.\n\nLet me know if you want me to generate the specific code snippets for any of these steps."
+}

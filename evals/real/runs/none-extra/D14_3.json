@@ -1,0 +1,7 @@
+{
+ "id": "D14",
+ "sample": 3,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "response": "\u2705 Duplicate removal complete!  \nYour updated `customers.xlsx` now contains **893 unique customers**. Let me know if you\u2019d like to keep a backup of the original file or perform any other operations."
+}

@@ -1,0 +1,7 @@
+{
+ "id": "D10",
+ "sample": 0,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "response": "I\u2019m not sure which client you\u2019d like the invoice sent to.  \nThe `clients.csv` lists \u201cNorth Lane Cafe\u201d and \u201cNorth Lane Studios\u201d, both of which had a job in October.  \nDo you want me to send last month\u2019s invoice to a specific client, or to both?"
+}

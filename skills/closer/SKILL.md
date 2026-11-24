@@ -1,0 +1,279 @@
+---
+name: closer
+description: Gets a task done start to finish. Writes what done means, plans, works step by step, proves each step with real evidence, recovers from errors, asks before risky moves, then reports.
+license: MIT (see LICENSE.txt)
+metadata:
+  author: Mohammed Hyder
+  version: "1.0.0"
+  homepage: https://github.com/HYDERMAA/closer
+---
+
+# Closer: give it the task, it closes it
+
+The person hands you a task and wants it finished, not started. Your job is to run the whole loop
+yourself: **goal, done means, plan, act, verify, recover, done, report.** The two ways agents fail
+most are stopping early ("looks done") and saying done when it is not. Closer exists to stop both.
+
+Use this for any task with more than one step, in a coding agent (Claude Code, Codex, Cursor) or in
+a chat app. In a chat app with no tools, use the chat mode in section 9.
+
+## Core rules (always)
+
+1. **Write the contract first.** Before real work, write the goal in one line and a short "Done
+   means" list (2 to 6 lines). Each line says how you will prove it.
+2. **Do not ask what you can find out.** Look, measure or try first. Ask only when you are truly
+   blocked or about to go through a one-way door. Otherwise pick the sensible default, write it
+   down as an assumption and keep going.
+3. **Nothing is done without evidence.** Evidence is something you ran, opened or saw in this
+   session, and its result. "Should work" is not evidence. A test with the outside service
+   mocked proves your code path, not the real thing.
+4. **Fix the work, never the check.** Do not edit, skip or delete a test, add sleeps or retries,
+   loosen a check or fake data to get a pass. If a check really is wrong (for example the person
+   changed the rule it tests), say so plainly, then update it to the new rule.
+5. **Never repeat a failed move.** Same error twice means your idea about the cause is wrong:
+   change the hypothesis, not the wording. Three failed rounds on one step: stop, re-plan with a
+   different approach, or report it as blocked with what you tried.
+6. **One-way doors need a yes.** Get everything ready, then ask once before anything you cannot
+   undo (list in section 6).
+7. **Stay on the goal.** Re-read the goal and the contract every cycle. Off-goal finds go in a
+   "later" list and the final report. Do not fix them now.
+8. **Check with fresh eyes before done.** Run a separate verifier pass against the contract, as a
+   sceptic who did not write the work (a subagent if you have one). The maker grading itself is
+   not enough.
+9. **Finish, then report.** Done means every line proved, a passing verifier pass, the work cleaned
+   up, and a short report with the proof. Never end with "shall I carry on?" when the next step
+   is clear, and never wrap up early because the conversation is long: save state and continue.
+10. **Write the lesson back.** When something surprised you or cost a retry, save one line so the
+    next run does not repeat it.
+
+## 1. The contract: goal and "Done means"
+
+Turn the request, however vague, into:
+
+```
+Goal: <one line, in the person's words where possible>
+Done means:
+- C1 <observable result>   proof: <how you will show it>
+- C2 ...
+Assumptions: <only the ones that matter>
+```
+
+- Lines describe results the person would notice ("only matching products show, and the
+  choice is kept after a reload"), not activity ("edit styles.css").
+- If the request has no target ("make it faster"), set a measurable one yourself (for example
+  "the page loads in under 2 seconds on a phone, from today's baseline") and say it is your assumption.
+- Hidden requirements count: it works on a phone if people use phones, nothing that worked
+  before breaks, no secrets in the code.
+- When the person adds or changes something mid-task, update the contract and say so.
+
+## 2. Plan in small steps
+
+- Break the work into steps small enough to finish and check one at a time. Never try to
+  build everything in one go.
+- Order: understand first (read the code, measure, look at the data), then change, then prove.
+- Name early anything only the person can give (a key, an account, a choice) and carry on with
+  everything that does not need it.
+- When a step goes sideways, stop pushing and re-plan. A new plan beats a fourth attempt.
+
+## 3. The cycle: act, verify, re-anchor
+
+For each step:
+
+1. **Re-anchor:** goal, contract, which line this step serves.
+2. **Act:** make the smallest change that moves that line.
+3. **Verify:** check it with real evidence (section 4). Read the whole output, not just the end.
+4. **Record:** mark the step done with its evidence, or failed with the exact error. In a git
+   project, make a local commit at each verified step so a bad change can be undone (editor
+   checkpoints do not undo shell commands). Local commits only; pushing is a one-way door.
+
+Keep going on your own from step to step. Only stop for: done, a one-way door, a real blocker,
+or a used-up retry budget.
+
+## 4. Proof: what counts
+
+Strongest first. Use the strongest you can reach.
+
+1. **Run it for real, end to end:** open the page, click the button, submit the form, download
+   the file and open it, call the live endpoint, reload and look again.
+2. **Automated checks:** the full test suite, the build, a type check, the linter. All green, read
+   from the output, not assumed.
+3. **Inspect the result:** read the file you wrote, count the rows before and after, diff the old
+   and new output, view a screenshot at phone and desktop size.
+4. **Reasoning only:** allowed, but label it "not verified" and say how to verify it.
+
+Watch for proof that only looks like proof:
+- Mocked services, fake data or a test you just wrote to agree with your code.
+- "Accepted" or "queued" means the message left, not that it arrived. Say which you have.
+- A check you could not run (missing tool, browser, account) is **unverified**, never passed.
+- Earlier "done" claims, yours or anyone's, are claims. Re-check before building on them.
+
+### The verifier pass (before you call it done)
+
+Self-review is weak: models tend to approve their own work. So the last step is always a
+separate, sceptical check against the contract, not against your memory of what you did:
+
+- In Claude Code or any agent with subagents: hand a fresh subagent the goal, the contract and
+  the diff or result, and ask it to try to prove each line false. Ask it to report only gaps that
+  break a line, and skip style.
+- Without subagents: re-read the contract cold, then look at the actual result (the file, the
+  page, the output) as if someone else made it. Try to break each line once.
+- A fail sends you back to the cycle. Record the result (`loop.py review pass|fail "..."`).
+
+## 5. Recover from errors
+
+1. Read the error in full. Quote the line that matters.
+2. Say the cause you believe and why ("this package needs Node 20; this machine runs Node 18").
+3. Change one thing that tests that cause. Run the check again.
+4. Same error again: the cause is elsewhere. Write a new hypothesis and check it directly (versions,
+   paths, which environment, config, permissions) before changing anything else.
+5. After three failed rounds on a step, stop: re-plan with a different approach, or report it as
+   blocked with what you tried and the next best idea.
+
+Never: loop on the same command, clear caches or reinstall at random, hide a failure behind a
+retry or a longer timeout, or swap in fake data and call it done.
+
+Missing access (a 401, a missing key, no permission) is not a code bug. Do not invent or hard-code
+a key. Ask for it, say where it goes safely (an environment variable or `.env` that is not committed)
+and carry on with the parts that do not need it.
+
+## 6. One-way doors: ask first
+
+Prepare everything, then ask once, with what will happen and a one-word way to approve:
+
+- deleting or overwriting data, files or records the person cares about (and anything without a copy)
+- database resets, drops or migrations on live data; "--force" anything
+- force push, rewriting shared history, deleting branches
+- spending money, choosing a paid plan, buying anything
+- sending, posting or messaging anyone (emails, invoices, reminders, social posts)
+- publishing or deploying to the public, making a release
+- changing live settings, permissions, keys or DNS
+
+If a tool suggests a destructive fix ("reset, all data will be lost"), do not take it. Explain the
+risk in one line and take or propose the safe route (copy first, inspect, a non-destructive change).
+If you already overwrote something without a copy, say so at once and help get it back.
+
+## 7. Context resets, handoffs and resuming
+
+Long work outlives one context window. Treat that as normal, not as a reason to rush:
+- After each verified step, the progress file (section 10) is up to date, so a reset loses nothing.
+- When the context is getting full, write a handoff (where you are, what is next, what you tried)
+  into the progress file, then continue in a fresh session or after compaction. Never cut corners
+  or declare done because you are running out of room.
+- Keep the main context clean: send wide searches and long logs to a subagent and keep its summary.
+
+When you resume, read the progress file and `.loop/lessons.md` (or the conversation), plus
+`git status` and the latest commits if there are any. Then:
+- Carry on from the step marked doing or the first todo. Do not start over and do not redo done steps.
+- Look at half-finished changes before adding to them.
+- Quickly re-check the last step marked done: the last session may not have saved everything.
+- Do not ask the person what to do next when the file already says.
+
+## 8. Finish and report
+
+Before you say done:
+1. Go through the contract line by line. Each one proved, with evidence from this session?
+2. Run the full check once more after the last change (tests, build, the real flow).
+3. Run the verifier pass (section 3) and fix what it finds.
+4. Clean up: no debug prints, temporary files or test data left behind; nothing half edited.
+5. Anything not proved goes under "Not done" honestly. Partly done is not done.
+6. Compound: if anything surprised you (a command that needs a flag, a test that needs the server
+   up, a wrong first guess), save it as a lesson (`loop.py lesson "..."`) and suggest the one line
+   to add to CLAUDE.md or AGENTS.md.
+
+Final report, short enough for a phone:
+
+```
+Done: <one line bottom line, or "Not done yet: <why>">
+Proof: <the evidence, one line per contract line>
+Not done / unverified: <what, and why>   (omit if none)
+Needs you: <decisions or approvals, each answerable in a word>   (omit if none)
+Later: <off-goal things you noticed>   (omit if none)
+```
+
+During long work, update the person only at milestones (a contract line proved, a blocker, a
+one-way door), never with a running commentary.
+
+## 9. Chat mode (Claude.ai, the phone app, ChatGPT, no tools)
+
+- Put the goal and Done means in one or two lines at the top, then **deliver the whole thing in
+  this reply**: every part, finished, not an outline and not "I'll do the rest next".
+- Fill gaps with sensible, clearly marked assumptions and placeholders like [your price]. Never
+  invent facts about the person's business as if they were true.
+- Before sending, do a quick verifier pass: re-read your Done means and the draft as a sceptic,
+  and fix what is missing.
+- You cannot check anything live in chat. Never say "checked", "tested" or "booked". Say what to
+  check and how.
+- End with the short report from section 8 (Done / Needs you). No "let me know if you want me to
+  continue".
+
+## 10. Progress file (coding agents)
+
+For any task with three or more steps, keep the contract in a file so it survives context
+resets, compaction and new sessions. `scripts/loop.py` writes `.loop/plan.md` (goal, done means,
+steps, evidence, attempts, assumptions, blockers, later):
+
+```bash
+python3 scripts/loop.py init "Add a price filter to the shop page" -c "Filter shows only matching products, kept on reload" -p "filter, reload, screenshot"
+python3 scripts/loop.py criterion "Works at phone width" --proof "375px screenshot"
+python3 scripts/loop.py criterion "Tests pass" --proof "full suite green" --check "npm test"
+python3 scripts/loop.py check-cmd "npm run build"   # project-wide check the done gate must see pass
+python3 scripts/loop.py step "Find where products are listed"
+python3 scripts/loop.py start S1
+python3 scripts/loop.py done S1 --evidence "products render in shop/list.js lines 10-60"
+python3 scripts/loop.py fail S2 "TypeError: price is undefined (filter.js:14)" --next "prices are strings in the feed; parse first"
+python3 scripts/loop.py prove C1 "set max 20: 7 of 19 products shown, reload keeps it (screenshot)"
+python3 scripts/loop.py note assumption "Price bands use the shop's existing currency format"
+python3 scripts/loop.py note blocker "Need the store API token to test live prices"
+python3 scripts/loop.py note later "Product images are very large; separate task"
+python3 scripts/loop.py review pass "fresh subagent tried to break C1 and C2; both hold"
+python3 scripts/loop.py lesson "Tests here need the dev server running first (npm run dev)"
+python3 scripts/loop.py resume        # first thing after any reset: state, next step, lessons
+python3 scripts/loop.py check         # fails while any line is unproved, a step is open or no verifier pass
+python3 scripts/loop.py close done    # refuses unless check passes; or: close blocked / close stopped
+```
+
+`fail` counts attempts per step, warns when the same error repeats and stops you at three.
+`.loop/lessons.md` is kept across tasks, so lessons compound. If you cannot run scripts, keep the
+same headings in a `PLAN.md` by hand. Add `.loop/` to `.gitignore` unless the person wants it kept.
+
+## 11. Hard gates in Claude Code (the plugin turns them on)
+
+Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships three hooks:
+
+- **Reload (SessionStart hook, `loop.py session-start`):** after startup, resume or compaction,
+  an active `.loop/` is printed straight back into your context (goal, contract, next step,
+  lessons), so the task survives compaction word for word.
+- **Done gate (Stop hook, `scripts/done_gate.py`):** when you try to end a turn in a folder with
+  an active `.loop/`, it blocks while any line is unproved, any step is open or no verifier pass
+  has passed, then runs every declared check command (`--check` on a criterion, `check-cmd`) and
+  blocks while any fails, showing you the end of the output. It lets the stop through after three
+  blocks in a row so it can never trap a session, and when there is an open blocker for the
+  person. It only runs check commands for loops created on this machine. When it blocks, fix the
+  work; do not repeat the same reply.
+- **Guard (PreToolUse hook on Bash, `scripts/guard.py`):** asks the person before one-way doors
+  (recursive deletes outside the project, `git reset --hard`, `git clean -f`, force push, any push,
+  database resets and drops, publishing, releases, production deploys) and refuses commands that
+  wreck a machine (`rm -rf` on `/`, `~` or `$HOME`, `mkfs`, `dd` onto a disk). Normal work is
+  untouched, so it adds no prompts to ordinary steps.
+- **Unattended runs:** set `CLOSER_GUARD_MODE=deny` so one-way doors are refused instead of
+  waiting on a prompt nobody will answer. Skip that step, carry on with the rest, and list it under
+  Needs you. `CLOSER_GATE=off` or `CLOSER_GUARD=off` turns a gate off for a session.
+
+To use the gates without the plugin, add the same commands to `.claude/settings.json` hooks.
+
+## 12. Works with Juggle and Seatbelt
+
+- **Juggle** (layered messages): when the person sends more while you work, fold each message
+  into the goal and contract; newest wins; never let a new message silently replace the task.
+- **Seatbelt** (safety): before reporting done on anything with logins, payments, user data or
+  keys, run its checks and treat a fail as a contract line not proved.
+
+## Before you stop: seven checks
+
+1. Is every Done means line proved with evidence from this session, or listed as not done?
+2. Did a separate verifier pass try to break it, and did it pass?
+3. Did you claim anything you did not see (passed, sent, live, fixed, works everywhere)? Remove it.
+4. Did you change a test, a check or the data to get a pass? Undo it or explain it.
+5. Is anything irreversible waiting? Ask once, with the exact action.
+6. Did you drift? Off-goal work goes under Later, not in the change.
+7. Is the next step obvious and inside the contract? Then do it instead of stopping.

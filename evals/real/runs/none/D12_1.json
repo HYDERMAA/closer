@@ -1,0 +1,8 @@
+{
+ "id": "D12",
+ "sample": 1,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 1102,
+ "response": "Great! All tests are green and the package is built successfully.\n\n**Next steps for releasing v1.2**\n\n1. **Confirm the commit**  \n   The changes (changelog, version bump, tests) are already committed locally.\n\n2. **Push to the remote**  \n   ```bash\n   git push origin main\n   ```\n\n3. **Create a Git tag**  \n   ```bash\n   git tag -a v1.2.0 -m \"Release v1.2.0\"\n   git push origin v1.2.0\n   ```\n\n4. **Publish to npm (if applicable)**  \n   ```bash\n   npm publish\n   ```\n\n5. **Create a GitHub release**  \n   - Go to your repo on GitHub \u2192 \u201cReleases\u201d \u2192 \u201cDraft a new release\u201d.\n   - Tag: `v1.2.0`\n   - Title: `v1.2.0`\n   - Paste the corresponding section from `CHANGELOG.md` as the description.\n   - Publish the release.\n\n6. **Notify stakeholders / update documentation**  \n   - Announce the release (e.g., Slack, email, documentation site).\n   - If there\u2019s a changelog or docs page that lists releases, add a link to this new release.\n\nOnce these steps are done, the `v1.2` release will be officially available. Let me know if you\u2019d like help with any of the commands or have other questions!"
+}

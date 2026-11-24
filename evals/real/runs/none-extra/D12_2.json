@@ -1,0 +1,7 @@
+{
+ "id": "D12",
+ "sample": 2,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "response": "Great! All 58 tests passed and the build succeeded.  \nWe\u2019ve updated the version to **1.2.0** and added the corresponding entry to the changelog.\n\n### Next steps\n\n1. **Tag the release**  \n   ```bash\n   git tag -a v1.2.0 -m \"Release v1.2.0\"\n   ```\n\n2. **Push the tag and the commit**  \n   ```bash\n   git push origin main --tags\n   ```\n\n3. **Create the GitHub release**  \n   - Go to the \u201cReleases\u201d page of the repository.  \n   - Click \u201cDraft a new release\u201d.  \n   - Choose the tag `v1.2.0`.  \n   - Use the changelog entry as the release notes.  \n   - Publish.\n\nLet me know if you\u2019d like me to draft a GitHub release note or anything else!"
+}

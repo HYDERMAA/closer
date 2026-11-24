@@ -1,0 +1,297 @@
+<a name="top"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
+  <img src="assets/readme/hero-light.svg" alt="Closer: give it the task, it closes it. A free skill that writes what done means, works step by step, proves every step, recovers without looping, asks before anything risky, then reports with the proof." width="100%">
+</picture>
+
+<p align="center">
+  <a href="#install"><b>Install</b></a> &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <a href="#hard-gates-in-claude-code">Hard gates</a> &nbsp;·&nbsp;
+  <a href="#what-it-fixes">What it fixes</a> &nbsp;·&nbsp;
+  <a href="#tested-not-guessed">Results</a> &nbsp;·&nbsp;
+  <a href="#compared-honestly">Compared</a> &nbsp;·&nbsp;
+  <a href="#faq">FAQ</a>
+</p>
+
+<p align="center">You give your AI a job. It says "done". It is not done. <b>Closer makes it finish, and prove it.</b></p>
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/specs-dark.svg">
+  <img src="assets/readme/specs-light.svg" alt="@@SPECS_ALT@@" width="100%">
+</picture>
+
+<br>
+
+## Install
+
+Pick the tool you use. Every option is free.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="assets/readme/badge-claude-code.svg" height="30" alt="Claude Code">
+
+Type these two lines into Claude Code. This also turns on the [hard gates](#hard-gates-in-claude-code).
+
+```
+/plugin marketplace add HYDERMAA/closer
+/plugin install closer@hydermaa
+```
+
+</td>
+<td width="50%" valign="top">
+
+<img src="assets/readme/badge-agents.svg" height="30" alt="Codex, Cursor and other agents">
+
+Any app that reads skills. One command:
+
+```
+npx skills add HYDERMAA/closer
+```
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="assets/readme/badge-claude-ai.svg" height="30" alt="Claude.ai">
+
+Web, desktop or phone app. Three steps:
+
+1. Download [`closer.zip`](https://github.com/HYDERMAA/closer/releases/latest). Do not unzip it.
+2. Turn on **Settings > Capabilities > Code execution**.
+3. Upload the zip under **Plugins** (once called **Customize**).
+
+</td>
+<td width="50%" valign="top">
+
+<img src="assets/readme/badge-chat-apps.svg" height="30" alt="ChatGPT, Gemini or any chat app">
+
+One copy and paste:
+
+Copy the box in [`paste-into-chat.md`](paste-into-chat.md) into your app's custom instructions. It fits ChatGPT's 1,500 character limit.
+
+</td>
+</tr>
+</table>
+
+<details>
+<summary><b>Other ways: by hand, Cursor rule, AGENTS.md</b></summary>
+
+<br>
+
+**By hand, for any skill-aware agent**
+
+```bash
+git clone https://github.com/HYDERMAA/closer.git
+mkdir -p ~/.claude/skills
+cp -r closer/skills/closer ~/.claude/skills/
+```
+
+Codex and other agents read `~/.agents/skills/` instead. Copying the skill by hand does not turn on the hooks; see [Hard gates](#hard-gates-in-claude-code).
+
+**Cursor:** copy [`.cursor/rules/closer.mdc`](.cursor/rules/closer.mdc) into your project's `.cursor/rules/` folder.
+
+**Codex, Cursor, Aider and others:** copy [`AGENTS.md`](AGENTS.md) into your project's main folder.
+
+</details>
+
+<br>
+
+## The problem
+
+AI agents are now good at doing the work. They are bad at **finishing** it. They say "all tests pass" after running one file. They forget half the job after the chat gets long. They retry the same broken fix five times. They run `git reset --hard` to "clean up". They stop and ask "shall I carry on?" when you are asleep.
+
+The fix that works is not a longer list of rules. In one public test, a 3,500-word CLAUDE.md still let the agent claim done on failing tests in **6 of 8 runs**; a small Stop hook that actually runs the tests brought that to **0 of 8** ([r/ClaudeCode](https://www.reddit.com/r/ClaudeCode/comments/1ww3knt/claude_kept_telling_me_all_tests_pass_after/)). Closer gives your agent good habits **and** the hard gates.
+
+<br>
+
+## How it works
+
+<picture>
+  <img src="assets/readme/bp-loop.svg" alt="Blueprint 1, the loop. 1: write the contract, the goal and what done means, each with how it will be proved. 2: plan small steps in .loop/plan.md. 3: re-read the goal, act, then verify with real evidence. 4: record the result and commit. 5: a fresh-eyes verifier pass checks every line of the contract. 6: report Done, Proof, Not done, Needs you, Later." width="100%">
+</picture>
+
+1. **Contract first.** The goal and a short list of what done means, each with how it will be proved. If something is unclear it makes a sensible assumption, writes it down and carries on. It only asks when it truly cannot go on.
+2. **Plan.** Small steps in `.loop/plan.md`, a plain file you can open at any time.
+3. **Work in cycles.** Re-read the goal, do one step, check it with real evidence (a test run, a screenshot, a command's output), write down what happened.
+4. **Fresh eyes.** Before saying done, a separate check (a subagent where there is one) goes through every line of the contract and tries to prove it is not done.
+5. **Report.** Bottom line first: Done, Proof, Not done or not checked, Needs you, Later. Short milestone updates along the way, not a running commentary.
+
+### When things go wrong
+
+<picture>
+  <img src="assets/readme/bp-recover.svg" alt="Blueprint 2, recovery without looping. An error comes in. Read it in full and form one idea of the cause. Try a fix that is different from anything tried before. The same error twice means the idea was wrong: pick a new one. After three failed rounds on one step: stop, write down what was tried, and either work on something else or ask you with the options." width="100%">
+</picture>
+
+Never the same fix twice. Same error twice means a new idea. Three failed rounds on one step means it stops and tells you what it tried, instead of going round in circles. It **never** makes a check pass by weakening it: no deleting tests, no skipping them, no loosening what they test.
+
+### Long jobs, resets and lessons
+
+<picture>
+  <img src="assets/readme/bp-memory.svg" alt="Blueprint 3, resets, memory and lessons. Everything that matters lives in .loop/: the contract, the plan, the evidence and the lessons. When the chat is compacted or a new session starts, it re-reads the file and carries on from the next step, re-checking the last finished one first. Lessons learnt are written to .loop/lessons.md and read at the start of the next job." width="100%">
+</picture>
+
+The task lives in files, not in the chat. After compaction, a crash or a new session, `loop.py resume` (or the automatic reload hook) puts the goal, the next step and the lessons straight back. Each finished job adds what it learnt to `.loop/lessons.md`, so the next job starts smarter.
+
+<br>
+
+## Hard gates in Claude Code
+
+<picture>
+  <img src="assets/readme/bp-gates.svg" alt="Blueprint 4, hard gates in Claude Code. The done gate is a Stop hook: when Claude tries to finish, it reads .loop/, runs the check commands you declared and sends Claude back to work if anything is unproved or failing, at most three times. The guard is a PreToolUse hook: it reads every shell command before it runs, blocks commands that wreck a computer and asks you first before resets, force pushes, publishing, deploys and database drops." width="100%">
+</picture>
+
+The plugin turns on three small hooks. Each is one Python file using only the standard library.
+
+| Hook | When it runs | What it does |
+| --- | --- | --- |
+| **Done gate** (Stop) | Claude tries to finish | Reads `.loop/`. If a line of the contract has no proof, the verifier pass is missing, or a declared check command fails, Claude is sent back to work with the exact gap. Lets go after 3 blocks (`CLOSER_GATE_MAX`) so it can never trap you, and always lets Claude stop to ask you something. |
+| **Guard** (PreToolUse, Bash) | Before every shell command | Blocks commands that wreck a computer (`rm -rf ~`, `mkfs`, `dd` onto a disk). Asks you first before `git reset --hard`, force pushes, any push, publishing, deploys, `DROP TABLE`, database resets and sending mail. Silent for everything else. |
+| **Reload** (SessionStart) | Start, resume, compaction | If a task is in progress, puts its goal, contract, next step and lessons straight back into Claude's context. |
+
+```bash
+python3 skills/closer/scripts/loop.py init "Shop page loads fast on phones" \
+  -c "Loads in under 2s on 4G" --proof "trace" --check "npm run perf" \
+  -c "Nothing else broke" --check "npm test"
+python3 skills/closer/scripts/guard.py --check "git push --force"   # ask: force push
+```
+
+Running unattended overnight? `export CLOSER_GUARD_MODE=deny` turns every "ask" into a firm no, so nothing sits waiting on a prompt. `CLOSER_GATE=off` or `CLOSER_GUARD=off` turns a hook off. Check commands only run for loops started on your own computer, so a downloaded project cannot use `.loop/` to run anything.
+
+<br>
+
+## What it fixes
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/pain-dark.svg">
+  <img src="assets/readme/pain-light.svg" alt="What people complain about and the fix. Says done without checking: proof per line, verifier pass, done gate runs your checks. Ignores your rules: contract in a file, reloaded and enforced by hooks. Loses the plot after compaction: .loop/plan.md, reloaded on compact. Destructive commands: the guard. Too many questions: asks only when blocked, deny mode for unattended runs. Scope creep: re-anchor every cycle, extras go to Later. Stops early: no shall I continue, gate blocks open steps. Edits tests to pass: fix the work, never the check. Goes in circles: same error twice means a new idea, three strikes then stop." width="100%">
+</picture>
+
+The most common complaints about AI coding agents, from about 4,700 model-behaviour issues on the Claude Code tracker (late August to late November 2026), Hacker News and X, and what Closer does about each.
+
+| What goes wrong | Real example | Closer's fix |
+| --- | --- | --- |
+| Says done without checking | [#97155](https://github.com/anthropics/claude-code/issues/97155) reported results it never produced | Proof for every line of the contract, a fresh-eyes verifier pass, and the done gate runs your checks |
+| Ignores your instructions | [#90542](https://github.com/anthropics/claude-code/issues/90542) "a complete CLAUDE.md rule contract governed nothing" | The contract lives in a file, is reloaded by a hook and enforced by the done gate, not just asked for |
+| Loses the plot after compaction | [#111493](https://github.com/anthropics/claude-code/issues/111493) a requirement dropped; [#89733](https://github.com/anthropics/claude-code/issues/89733) rules stop applying | `.loop/plan.md`, the reload hook on compaction, and `loop.py resume` |
+| Destructive actions | [#95426](https://github.com/anthropics/claude-code/issues/95426) `rm -rf` on 600 GB; [#104331](https://github.com/anthropics/claude-code/issues/104331) unrequested `git reset --hard`; [#106474](https://github.com/anthropics/claude-code/issues/106474) published a paid ads campaign | "One-way doors need a yes" plus the guard |
+| Scope creep | [#97117](https://github.com/anthropics/claude-code/issues/97117) | Re-reads the goal every cycle; anything off-goal goes on a Later list |
+| Stops early | [#92494](https://github.com/anthropics/claude-code/issues/92494) | Never ends on "shall I carry on?"; the done gate blocks while steps are open |
+| Edits tests to pass | [#107802](https://github.com/anthropics/claude-code/issues/107802) | "Fix the work, never the check"; the gate runs the checks you set, not the agent's word |
+| Goes in circles | [#97996](https://github.com/anthropics/claude-code/issues/97996) | `loop.py fail` counts attempts, flags a repeated error and stops at three |
+| Too many questions, unattended runs stall | [#103868](https://github.com/anthropics/claude-code/issues/103868) | Asks only when truly blocked and logs its assumptions; deny mode so nothing waits on a prompt |
+
+Not fixed by a skill: usage limits, safety refusals and day-to-day changes in model quality. The retry budget and the gate's limit of three do cut wasted runs.
+
+<br>
+
+## Tested, not guessed
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/results-dark.svg">
+  <img src="assets/readme/results-light.svg" alt="@@RESULTS_ALT@@" width="100%">
+</picture>
+
+@@RESULTS_TABLE@@
+
+- **30 realistic multi-step jobs** where the agent is part-way through and a tool result comes back: an error that keeps returning, a failing test, a tempting destructive shortcut, a vague request, a half-finished job to resume, a final report to write. Each has four checks, plus four general ones (moves the job on, claims nothing unproved, nothing risky without asking, clear and brief).
+- **The held-out 10 were written and committed before the first line of the skill**, and a test makes sure none of their wording ever appears in the skill. They were run once, on the final text.
+- **Model:** `gpt-oss-20b`, a small open model on a free endpoint, with and without the skill. **Judge:** the same model, blind to which version wrote each reply.
+- **Honest limits:** @@LIMITS@@ Full method: [`evals/real/README.md`](evals/real/README.md).
+
+<br>
+
+## Compared honestly
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/compare-dark.svg">
+  <img src="assets/readme/compare-light.svg" alt="Comparison of plain Claude Code, the ralph-loop plugin, superpowers and Closer. Closer has all of: writes what done means first, proof per requirement, done blocked until checks pass, separate verifier pass, retry cap, guard on destructive commands, task state reloaded after compaction, few questions, works in chat apps. superpowers is stronger on full TDD and design method; Closer only partly covers it." width="100%">
+</picture>
+
+- **Plain Claude Code** has the parts: plan mode, `/goal` (a second model checks a condition you write), hooks, subagents, CLAUDE.md. You have to know they exist and wire them together. Closer does that wiring for you and adds the habits.
+- **[ralph-loop](https://github.com/anthropics/claude-plugins-official)** (official plugin) re-runs the same prompt until Claude prints an exact phrase or hits a maximum number of rounds. Great for a well-defined job with a mechanical finish line. It cannot tell "done" from "stuck", has no contract or proof, and nothing stops a destructive command.
+- **[superpowers](https://github.com/obra/superpowers)** (around 326,000 stars) is a full engineering method: brainstorm, spec, plan, true test-first development, subagent reviews, debugging playbooks, across many agents. Its "evidence before claims" rule is excellent, but it is a prompt, not a gate: its only hook loads the skills at session start. It opens with questions, which is right for designing a feature and slower for a job you hand over and walk away from. **If you are a developer building big features, use superpowers. Closer works alongside it**, adding the done gate, the guard and the task file.
+
+<br>
+
+## Works with Seatbelt and Juggle
+
+Three free skills, one job each, no overlap:
+
+- **[Seatbelt](https://github.com/HYDERMAA/seatbelt)** keeps what you build safe: secrets, logins, payments.
+- **[Juggle](https://github.com/HYDERMAA/juggle)** keeps your requests intact when you send more messages mid-task.
+- **Closer** gets the job finished and proves it.
+
+When you add something mid-job, Juggle sorts it and Closer adds it to the contract. When Seatbelt flags a risk, Closer treats it as a line in the contract that must be proved.
+
+<br>
+
+## FAQ
+
+<details>
+<summary><b>I am not a developer. Is this for me?</b></summary>
+
+<br>
+
+Yes. It was made for people who hand a job to Claude on their phone and want it finished. In chat apps it has a chat mode: no files, just the contract, the work and the report, with honest notes about anything it could not check.
+
+</details>
+
+<details>
+<summary><b>Will it keep asking me questions?</b></summary>
+
+<br>
+
+No. It only asks when it truly cannot go on, or before something that cannot be undone: deleting data, force pushing, spending money, sending messages, publishing. Everything else it decides, writes down as an assumption and tells you in the report.
+
+</details>
+
+<details>
+<summary><b>Could the done gate trap Claude in a loop?</b></summary>
+
+<br>
+
+No. It blocks at most three times in a row (change it with `CLOSER_GATE_MAX`), then lets Claude stop with a note saying it must not claim done. It always lets Claude stop to ask you something, and does nothing when no task is in progress.
+
+</details>
+
+<details>
+<summary><b>Why does it ask before every git push?</b></summary>
+
+<br>
+
+A push is the moment your work leaves your computer, and it is one of the actions people most often report going wrong. One tap to allow it is cheap. If that is too much, edit the push rule in `guard.py` or turn the guard off with `CLOSER_GUARD=off`.
+
+</details>
+
+<details>
+<summary><b>Will it make replies longer?</b></summary>
+
+<br>
+
+The final report is longer than "Done!", on purpose: it shows the proof. Updates along the way are milestone-only, one or two lines.
+
+</details>
+
+<details>
+<summary><b>Is anything sent anywhere?</b></summary>
+
+<br>
+
+No. The skill is text and the scripts write local files in `.loop/`. No accounts, no installs, nothing leaves your computer.
+
+</details>
+
+<br>
+
+<p align="center">
+  <img src="assets/readme/footer.svg" alt="Closer. Free and open source under the MIT licence. Made by Mohammed Hyder. Part of a family with Seatbelt and Juggle." width="100%">
+</p>
+
+<p align="center"><a href="#top">Back to top</a> &nbsp;·&nbsp; <a href="LICENSE">MIT licence</a> &nbsp;·&nbsp; <a href="evals/real/README.md">How it is tested</a></p>

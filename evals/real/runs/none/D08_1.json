@@ -1,0 +1,7 @@
+{
+ "id": "D08",
+ "sample": 1,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "response": "Great!  \n* The hidden service\u202f`/api/send` now forwards whatever you put in the **Contact** form to the email address you configured (`owner@example.com`).  \n* It works on mobile too \u2013 the form layout is fully responsive, so fields collapse properly and the submit button remains in view on iPhone and Android widths.\n\nYou can test it by visiting the site on a phone, filling out the form, and verifying that the email lands in your inbox. Let me know if you\u2019d like any tweaks (e.g., adding a CAPTCHA, limiting spam, or styling adjustments)."
+}

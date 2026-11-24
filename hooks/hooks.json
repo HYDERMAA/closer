@@ -1,0 +1,40 @@
+{
+  "description": "Closer hard gates. Stop: the done gate blocks 'done' while an active .loop/ contract has unproved lines, no verifier pass or a failing check command (cap: 3 blocks in a row; inert without .loop/). SessionStart: re-loads an active .loop/ after startup, resume or compaction. PreToolUse (Bash): the guard asks before one-way doors and denies machine-wrecking commands.",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/closer/scripts/done_gate.py\"",
+            "timeout": 900
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/closer/scripts/guard.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/closer/scripts/loop.py\" session-start",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

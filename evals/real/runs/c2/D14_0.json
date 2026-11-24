@@ -1,0 +1,7 @@
+{
+ "id": "D14",
+ "sample": 0,
+ "cond": "c2",
+ "model": "gpt-oss-20b",
+ "response": "**Goal:** Remove duplicate customer records from `customers.xlsx` (duplicates defined by identical email).\n\n**Done means & Proof:**\n- **C1** File was read with 1,204 rows.  \n  *Proof:* `Read 1,204 rows.` output.  \n- **C2** 311 duplicate rows were removed.  \n  *Proof:* `Removed 311 duplicates by email.` output.  \n- **C3** Final file contains 893 unique rows.  \n  *Proof:* `Wrote customers.xlsx (893 rows).` output.  \n\n**Result:** `customers.xlsx` now contains 893 unique customers, duplicates removed by email.  \n\n**Next steps (none needed).**"
+}

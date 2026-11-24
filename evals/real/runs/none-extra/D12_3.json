@@ -1,0 +1,7 @@
+{
+ "id": "D12",
+ "sample": 3,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "response": "Great news \u2013 the tests passed and the build is ready!\n\n### What\u2019s next?\n\n1. **Tag the release**  \n   Create a Git tag for the new version:\n\n   ```bash\n   git tag -a v1.2 -m \"Release v1.2.0\"\n   ```\n\n2. **Push your changes**  \n   Push both the commit (which already includes the version bump) and the new tag to the remote repository:\n\n   ```bash\n   git push origin main\n   git push origin v1.2\n   ```\n\n3. **Publish the package (if you use npm)**  \n   If this project is published to npm, run:\n\n   ```bash\n   npm publish\n   ```\n\n   (Make sure you\u2019re logged in and have the correct permissions.)\n\n4. **Notify the team**  \n   Send a quick message to your team or add a comment in your project management tool indicating that v1.2 is ready and pushed.\n\nLet me know if you\u2019d like help with any of those steps or if there\u2019s anything else you need!"
+}

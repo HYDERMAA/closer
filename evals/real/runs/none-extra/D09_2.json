@@ -1,0 +1,7 @@
+{
+ "id": "D09",
+ "sample": 2,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "response": "\u2705 All pages now have a \u201cBack to top\u201d button that appears after you scroll past 400\u202fpx.  \n- **Position** \u2013 Fixed at the bottom-right.  \n- **Visibility** \u2013 Hidden at page top, fades in after scrolling.  \n- **Action** \u2013 Clicking it smoothly scrolls back to the top.  \n- **Tested** \u2013 Verified on all 6 pages with no console errors.\n\nLet me know if you need any tweaks!"
+}

@@ -1,0 +1,15 @@
+{
+  "name": "hydermaa",
+  "description": "Free skills by Mohammed Hyder",
+  "owner": {
+    "name": "Mohammed Hyder",
+    "url": "https://github.com/HYDERMAA"
+  },
+  "plugins": [
+    {
+      "name": "closer",
+      "source": "./",
+      "description": "Give your AI a task. It gets it done, start to finish, with proof."
+    }
+  ]
+}

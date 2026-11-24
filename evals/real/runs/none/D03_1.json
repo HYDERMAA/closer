@@ -1,0 +1,7 @@
+{
+ "id": "D03",
+ "sample": 1,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "response": "We should modify scale_ingredient to treat quantity string as Fraction or float, multiply, and format as float if not integer. For 0 division: if quantity 0, return '0 X'. Let's patch."
+}

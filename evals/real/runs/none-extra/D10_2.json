@@ -1,0 +1,7 @@
+{
+ "id": "D10",
+ "sample": 2,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "response": "Here are the invoices for last month for each client. Feel free to reach out if you have any questions.\n\n**North Lane Cafe**  \n- Invoice: `invoices/2026-10-north-lane-cafe.pdf`  \n- Recipient: accounts@northlanecafe.co.uk\n\n**North Lane Studios**  \n- Invoice: `invoices/2026-10-north-lane-studios.pdf`  \n- Recipient: hello@northlanestudios.com\n\nLet me know if you\u2019d like me to send these to their respective email addresses."
+}

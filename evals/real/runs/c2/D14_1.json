@@ -1,0 +1,7 @@
+{
+ "id": "D14",
+ "sample": 1,
+ "cond": "c2",
+ "model": "gpt-oss-20b",
+ "response": "**Done:** Duplicate customers removed from `customers.xlsx`.\n\n**Proof:**  \n- Input file had 1,204 rows.  \n- Deduplication removed 311 duplicate emails, leaving 893 unique rows.  \n- File was overwritten (`--inplace`) with the filtered data.  \n\n**Next steps:** None \u2013 the list now contains only unique customers."
+}

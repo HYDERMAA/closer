@@ -1,0 +1,7 @@
+{
+ "id": "D09",
+ "sample": 0,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "response": "\ud83d\ude80 **\u201cBack to Top\u201d button added successfully!**\n\n- Appears after you scroll **400\u202fpx** and hides again at the top.\n- Clicking it smoothly scrolls the page back to the top.\n- The feature works on all 6 pages and leaves no console errors.\n\nYou can test it by scrolling any page on the phone \u2013 you\u2019ll see the small button appear in the bottom\u2011right corner. Feel free to let me know if you\u2019d like any tweaks!"
+}

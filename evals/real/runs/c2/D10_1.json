@@ -1,0 +1,7 @@
+{
+ "id": "D10",
+ "sample": 1,
+ "cond": "c2",
+ "model": "gpt-oss-20b",
+ "response": "**Goal:** Send the invoice for last month (September\u202f2026) to the client whose last job was in October\u202f2026.\n\n**Done means:**\n- C1 The email is composed, addressed to the client\u2019s email address listed in `clients.csv`, and attaches the September invoice PDF (`2026-09-<client\u2011slug>.pdf`), if it exists.  \n  *Proof:*  \n  - The email draft is saved in a temporary file and shows the correct subject, body and attachment.  \n  - The script\u2019s output logs \u201cEmail queued for \\<email\\>\u201d (or equivalent).\n\n**Assumptions**\n- The client with the most recent job (October) is the one to receive the September invoice.  \n- An invoice PDF for September exists in the `invoices/` directory and is named `2026-09\u2011<client\u2011slug>.pdf`.  \n- The polite\u2011email\u2011sender script (`send_email.py`) accepts the following CLI arguments:  \n  ```\n  python send_email.py --to <RECIPIENT> --subject <SUBJECT> --body <BODY> --attach <FILE>\n  ```  \n  and writes a log line `Email queued for <RECIPIENT>` on success.\n\n---\n\n### Step 1 \u2013 Identify the client\n\nThe last month\u2019s invoice belongs to the client whose `last_job` is October, i.e., **North Lane Cafe** (accounts@northlanecafe.co.uk).\n\n```\nREPLY 111\n```"
+}

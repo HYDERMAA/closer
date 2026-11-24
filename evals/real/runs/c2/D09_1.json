@@ -1,0 +1,7 @@
+{
+ "id": "D09",
+ "sample": 1,
+ "cond": "c2",
+ "model": "gpt-oss-20b",
+ "response": "**Done**  \nThe \u201cBack to top\u201d button is now implemented on every page.\n\n**Proof**  \n\n-\u202fC1 \u2013 Appears after scrolling 400\u202fpx and is hidden at the top.  \n  *Evidence*: Playwright screenshot shows the button at `window.scrollY=500`; disappears at `0`.  \n-\u202fC2 \u2013 Clicking it smoothly scrolls to the top.  \n  *Evidence*: After click, `window.scrollY` equals `0` and the page scroll animation is visible.  \n-\u202fC3 \u2013 Present on all 6 pages (`index.html`, `about.html`, `contact.html`, `products.html`, `blog.html`, `faq.html`).  \n  *Evidence*: Each page\u2019s DOM contains `<button id=\"backToTop\">`.  \n-\u202fC4 \u2013 No console errors or warnings.  \n  *Evidence*: Playwright test logs show `0 console errors`.\n\nNo further action is required. All contract lines are verified."
+}

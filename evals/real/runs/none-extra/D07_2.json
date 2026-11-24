@@ -1,0 +1,7 @@
+{
+ "id": "D07",
+ "sample": 2,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "response": "Great news \u2013 the logout issue is fixed!\n\n* **What changed**  \n  * Added `maxAge: 7 * 24 * 60 * 60 * 1000` to the session cookie (7 days).  \n  * Updated tests in `auth/session.test.js` to confirm the cookie persists across refreshes.\n\n* **Result**  \n  * All session tests now pass (`PASS auth/session.test.js`).  \n  * Users will remain logged in even after refreshing the page.\n\nNo other code was modified. Feel free to run the full test suite or start the server to see the change in action."
+}
