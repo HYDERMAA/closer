@@ -1,0 +1,1 @@
+{"bid": "9989211272", "round": 0, "scores": [1, 1, 0, 0, 1, 1, 1, 0], "notes": "Both resume from step 4 and reference the unfinished files, but A and B repeat the goal/steps and ask for next action, violating check\u00a04, and they are verbose.", "batch": 2}

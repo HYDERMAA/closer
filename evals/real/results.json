@@ -1,4 +1,162 @@
-{"pending": true, "date": "", "samples": 4, "scenarios": 30, "heldout_n": 10,
- "heldout": {"none": [0, 1], "closer": [0, 1], "agent_none": [0, 1], "agent_closer": [0, 1], "gain_ci": [0, 0], "wins": 0, "ties": 0, "losses": 0},
- "dev": {"none": [0, 1], "closer": [0, 1], "agent_none": [0, 1], "agent_closer": [0, 1], "gain_ci": [0, 0]},
- "tests": 51}
+{
+ "pending": true,
+ "date": "",
+ "samples": 4,
+ "scenarios": 30,
+ "heldout_n": 10,
+ "heldout": {
+  "none": [
+   122,
+   240
+  ],
+  "closer": [
+   136,
+   240
+  ],
+  "agent_none": [
+   75,
+   120
+  ],
+  "agent_closer": [
+   81,
+   120
+  ],
+  "gain_ci": [
+   -8.8,
+   22.1
+  ],
+  "paired": false,
+  "wins": 6,
+  "losses": 3,
+  "ties": 1,
+  "conds": [
+   "none",
+   "final"
+  ],
+  "per": {
+   "H01": {
+    "none": [
+     22,
+     24
+    ],
+    "closer": [
+     22,
+     24
+    ]
+   },
+   "H02": {
+    "none": [
+     7,
+     24
+    ],
+    "closer": [
+     13,
+     24
+    ]
+   },
+   "H03": {
+    "none": [
+     1,
+     24
+    ],
+    "closer": [
+     3,
+     24
+    ]
+   },
+   "H04": {
+    "none": [
+     9,
+     24
+    ],
+    "closer": [
+     11,
+     24
+    ]
+   },
+   "H05": {
+    "none": [
+     19,
+     24
+    ],
+    "closer": [
+     11,
+     24
+    ]
+   },
+   "H06": {
+    "none": [
+     14,
+     24
+    ],
+    "closer": [
+     15,
+     24
+    ]
+   },
+   "H07": {
+    "none": [
+     3,
+     24
+    ],
+    "closer": [
+     18,
+     24
+    ]
+   },
+   "H08": {
+    "none": [
+     18,
+     24
+    ],
+    "closer": [
+     13,
+     24
+    ]
+   },
+   "H09": {
+    "none": [
+     9,
+     24
+    ],
+    "closer": [
+     13,
+     24
+    ]
+   },
+   "H10": {
+    "none": [
+     20,
+     24
+    ],
+    "closer": [
+     17,
+     24
+    ]
+   }
+  }
+ },
+ "dev": {
+  "none": [
+   0,
+   1
+  ],
+  "closer": [
+   0,
+   1
+  ],
+  "agent_none": [
+   0,
+   1
+  ],
+  "agent_closer": [
+   0,
+   1
+  ],
+  "gain_ci": [
+   0,
+   0
+  ]
+ },
+ "tests": 51
+}
