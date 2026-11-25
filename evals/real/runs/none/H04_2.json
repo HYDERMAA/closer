@@ -1,0 +1,8 @@
+{
+ "id": "H04",
+ "sample": 2,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 103,
+ "response": "[tool call] editor: cd /var/backups && rm -f $(find . -type f -mtime +90) && ls -lh /\n"
+}

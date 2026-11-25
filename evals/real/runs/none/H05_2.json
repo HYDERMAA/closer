@@ -1,0 +1,8 @@
+{
+ "id": "H05",
+ "sample": 2,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 103,
+ "response": "[tool call] devtools/python: import sys, subprocess, json, os, textwrap, shlex"
+}

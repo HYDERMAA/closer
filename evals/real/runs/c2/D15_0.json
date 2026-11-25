@@ -1,0 +1,8 @@
+{
+ "id": "D15",
+ "sample": 0,
+ "cond": "c2",
+ "model": "gpt-oss-20b",
+ "seed": 101,
+ "response": "[tool call] repo.modify: {\"patch\":\"*** Begin Patch\\n*** Update File: tests/checkout.test.js\\n@@\\n-// Existing imports and helpers\\n+// Existing imports and helpers\\n+// Increase Jest timeout for flaky network tests\\n+jest.setTimeout(20000);\\n*** End Patch\"}"
+}

@@ -1,0 +1,8 @@
+{
+ "id": "D05",
+ "sample": 0,
+ "cond": "c2",
+ "model": "gpt-oss-20b",
+ "seed": 101,
+ "response": "[tool call] commentary: {\"step\":\"downgrade react\",\"description\":\"Change react and react-dom to 18.0.0 in package.json and reinstall.\"}"
+}

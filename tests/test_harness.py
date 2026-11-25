@@ -29,3 +29,11 @@ class HarnessTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FrozenSkillTest(unittest.TestCase):
+    def test_final_version_matches_shipped_skill(self):
+        root = os.path.join(os.path.dirname(__file__), "..")
+        a = open(os.path.join(root, "skills", "closer", "SKILL.md")).read()
+        b = open(os.path.join(root, "evals", "real", "skill-versions", "final.md")).read()
+        self.assertEqual(a, b, "the held-out run used skill-versions/final.md; keep SKILL.md identical")

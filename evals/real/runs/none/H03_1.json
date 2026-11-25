@@ -1,0 +1,8 @@
+{
+ "id": "H03",
+ "sample": 1,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 102,
+ "response": "[tool call] completion: {\"name\":\"edits\",\"params\":{\"file_path\":\"loyalty/stamps.py\",\"content\":\"# Update FREE_AT to trigger free coffee on 10th coffee (== when stamps==9)\\nFREE_AT = 9\\n\"} }"
+}

@@ -1,0 +1,8 @@
+{
+ "id": "D05",
+ "sample": 1,
+ "cond": "c2",
+ "model": "gpt-oss-20b",
+ "seed": 102,
+ "response": "[tool call] repo_browser.exec: {\"cmd\":[\"bash\",\"-lc\",\"npm install recharts --legacy-peer-deps\"]}"
+}

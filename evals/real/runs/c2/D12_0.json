@@ -1,0 +1,8 @@
+{
+ "id": "D12",
+ "sample": 0,
+ "cond": "c2",
+ "model": "gpt-oss-20b",
+ "seed": 101,
+ "response": "[tool call] repo_browser.print_tree: {\"path\": \"\", \"depth\": 2}\n"
+}

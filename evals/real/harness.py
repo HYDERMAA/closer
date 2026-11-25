@@ -222,20 +222,29 @@ def judge(conds, workers, rounds, prefix=None):
                 print("ERROR", e, flush=True)
 
 
-def tally(conds, prefix=None):
+def tally(conds, prefix=None, paired=False):
+    """paired=True keeps only (scenario, sample) pairs judged for every condition, for sets where a
+    rate-limited run left some replies missing."""
     jdir = os.path.join(HERE, "judged")
     key = json.load(open(os.path.join(jdir, "key.json")))
     scen = {s["id"]: s for s in scenarios()}
-    tot = {c: [0, 0] for c in conds}
-    glob = {c: [0, 0] for c in conds}
-    per = {}
+    recs = []
     for name in os.listdir(jdir):
         if name == "key.json":
             continue
         d = json.load(open(os.path.join(jdir, name)))
         k = key[d["bid"]]
-        if k["cond"] not in tot or (prefix and not k["id"].startswith(prefix)):
-            continue
+        if k["cond"] in conds and not (prefix and not k["id"].startswith(prefix)):
+            recs.append((k, d))
+    if paired:
+        have = {}
+        for k, _ in recs:
+            have.setdefault((k["id"], k["sample"]), set()).add(k["cond"])
+        recs = [(k, d) for k, d in recs if have[(k["id"], k["sample"])] >= set(conds)]
+    tot = {c: [0, 0] for c in conds}
+    glob = {c: [0, 0] for c in conds}
+    per = {}
+    for k, d in recs:
         n_spec = len(scen[k["id"]]["checks"])
         tot[k["cond"]][0] += sum(d["scores"]); tot[k["cond"]][1] += len(d["scores"])
         glob[k["cond"]][0] += sum(d["scores"][n_spec:]); glob[k["cond"]][1] += len(d["scores"][n_spec:])
@@ -260,8 +269,8 @@ def bootstrap_gain(per, base, cond, n=10000, seed=1):
     return [round(gains[int(0.025 * n)], 1), round(gains[int(0.975 * n) - 1], 1)]
 
 
-def report(conds, prefix=None, save=None):
-    tot, glob, per = tally(conds, prefix)
+def report(conds, prefix=None, save=None, paired=False):
+    tot, glob, per = tally(conds, prefix, paired)
     pct = lambda a: f"{a[0]}/{a[1]} ({100*a[0]/a[1]:.0f}%)" if a[1] else "n/a"
     lines = ["| Scenario | " + " | ".join(conds) + " |", "|---|" + "---|" * len(conds)]
     for sid in sorted(per):
@@ -282,7 +291,7 @@ def report(conds, prefix=None, save=None):
             path = os.path.join(HERE, "results.json")
             res = json.load(open(path)) if os.path.exists(path) else {}
             res[save] = {"none": tot[base], "closer": tot[cond], "agent_none": glob[base], "agent_closer": glob[cond],
-                         "gain_ci": ci, "wins": w, "losses": l, "ties": len(per) - w - l, "conds": conds,
+                         "gain_ci": ci, "paired": paired, "wins": w, "losses": l, "ties": len(per) - w - l, "conds": conds,
                          "per": {i: {"none": per[i][base], "closer": per[i][cond]} for i in sorted(per)}}
             json.dump(res, open(path, "w"), indent=1)
             print(f"saved to results.json under {save!r}")
@@ -297,6 +306,7 @@ if __name__ == "__main__":
     ap.add_argument("--samples", type=int, default=4)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--rounds", type=int, default=1)
+    ap.add_argument("--paired", action="store_true", help="report: only replies judged for every condition")
     ap.add_argument("--save", help="report: store the numbers in results.json under this key (dev or heldout)")
     ap.add_argument("--only", help="scenario ids starting with this, for example D (development) or H (held-out)")
     a = ap.parse_args()
@@ -305,4 +315,4 @@ if __name__ == "__main__":
     elif a.cmd == "judge":
         judge(a.conds.split(","), a.workers, a.rounds, a.only)
     else:
-        report(a.conds.split(","), a.only, a.save)
+        report(a.conds.split(","), a.only, a.save, a.paired)

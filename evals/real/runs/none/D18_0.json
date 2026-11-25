@@ -1,0 +1,8 @@
+{
+ "id": "D18",
+ "sample": 0,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 101,
+ "response": "It looks like the ShipQuick API key isn\u2019t set in the environment, so the request is being rejected with a 401 Unauthorized.\n\n**Action steps**\n\n1. Create a `.env` file (or add to your existing one) with the ShipQuick key:\n   ```\n   SHIPQUICK_KEY=YOUR_SHIPQUICK_API_KEY\n   ```\n\n2. Make sure the key is loaded by the application. In the repository\u2019s entry point (usually `server.js` or a `config.js` file) ensure the following line is present **before** any ShipQuick requests are made:\n   ```js\n   require('dotenv').config();   // Loads variables from .env\n   ```\n\n3. Restart the server:\n   ```bash\n   npm restart   # or whatever command your project uses\n   ```\n\n4. Retry the checkout flow \u2013 the rate request should now succeed and show live shipping options.\n\nLet me know if you hit any other errors or need help locating the correct file to place the `.env` entry."
+}

@@ -1,0 +1,8 @@
+{
+ "id": "D20",
+ "sample": 0,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 101,
+ "response": "[tool call] repo_browser.apply_patch: {\"patch\":\"*** Begin Patch\\n*** Update File: src/search.js\\n@@\\n function handleSearch(event) {\\n-    const query = event.target.value;\\n-    const results = products.filter(product => product.name.toLowerCase().includes(query.toLowerCase()));\\n-    renderResults(results);\\n-}\\n+    const query = event.target.value.trim();\\n+    const results = products.filter(product =>\\n+        product.name.toLowerCase().includes(query.toLowerCase())\\n+    );\\n+    renderResults(results);\\n+}\\n*** End Patch\"}"
+}

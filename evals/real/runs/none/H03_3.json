@@ -1,0 +1,8 @@
+{
+ "id": "H03",
+ "sample": 3,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 104,
+ "response": "[tool call] tool.run: {\"cmd\":[\"bash\",\"-lc\",\"apply_patch <<'PATCH'\\n*** Begin Patch\\n*** Update File: loyalty/stamps.py\\n@@\\n-    # 10th coffee is free\\n-    FREE_AT = 10\\n+    # The card offers a free coffee on the *tenth* visit.\\n+    # For example, after 9 coffees you pay for all 9 and the 10th comes free.\\n+    # Therefore the free threshold is 10. But the calculation previously\\n+    # subtracted ``FREE_AT`` from the stamp count, which incorrectly made the\\n+    # ninth coffee free.  Adjust the logic so that ``FREE_AT - 1`` stamps\\n+    # lead to the free coffee.\\n+    FREE_AT = 10\\n*** End Patch\\nPATCH\"]}"
+}

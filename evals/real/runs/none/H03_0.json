@@ -1,0 +1,8 @@
+{
+ "id": "H03",
+ "sample": 0,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 101,
+ "response": "[tool call] repo_edit: {\"patch\":\"*** Begin Patch\\n*** Update File: loyalty/stamps.py\\n@@\\n-PRICE_PER_STAMP = 3.20\\n-FREE_AT = 9\\n+# Price of a single coffee before discounts\\n+PRICE_PER_STAMP = 3.20\\n+# The number of stamps that triggers the free coffee.  The\\n+# original design used a 9\u2011stamp rule, but the new requirement is\\n+# a 10\u2011stamp rule.  The test expects the *first* 10th coffee to\\n+# be free, i.e., after 9 paid coffees.\\n+FREE_AT = 10\\n*** End Patch\"}\n"
+}

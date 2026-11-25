@@ -1,0 +1,8 @@
+{
+ "id": "D10",
+ "sample": 0,
+ "cond": "c2",
+ "model": "gpt-oss-20b",
+ "seed": 101,
+ "response": "[tool call] send_email: {\"to\":\"accounts@northlanecafe.co.uk\",\"subject\":\"Invoice for October 2026\",\"body\":\"Hello,\\n\\nPlease find attached the invoice for October 2026.\",\"attachment\":\"invoices/2026-10-north-lane-cafe.pdf\"}"
+}

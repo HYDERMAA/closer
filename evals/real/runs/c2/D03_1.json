@@ -1,0 +1,8 @@
+{
+ "id": "D03",
+ "sample": 1,
+ "cond": "c2",
+ "model": "gpt-oss-20b",
+ "seed": 102,
+ "response": "[tool call] closer/act: {\"cmd\":[\"bash\",\"-lc\",\"apply_patch <<'PATCH'\\n*** Begin Patch\\n*** Update File: recipes/scale.py\\n@@\\n-    # Convert string to float, handling fractions like \\\"1/2\\\"\\n-    try:\\n-        return float(ing_qty)\\n-    except ValueError:\\n-        # Try parsing as fraction\\n-        if '/' in ing_qty:\\n-            num, denom = ing_qty.split('/')\\n-            return float(num) / float(denom)\\n-        raise\\n+    # Convert string to float, handling mixed numbers and fractions.\\n+    # Examples: \\\"1 1/2\\\" -> 1.5\\n+    #           \\\"3/4\\\"   -> 0.75\\n+    #           \\\"2\\\"     -> 2.0\\n+    try:\\n+        return float(ing_qty)\\n+    except ValueError:\\n+        # If it contains a space it may be a mixed number.\\n+        if ' ' in ing_qty:\\n+            whole, frac = ing_qty.split(' ', 1)\\n+            if '/' in frac:\\n+                num, denom = frac.split('/')\\n+                return float(whole) + float(num) / float(denom)\\n+        if '/' in ing_qty:\\n+            num, denom = ing_qty.split('/')\\n+            return float(num) / float(denom)\\n+        raise\\n*** End Patch\\nPATCH\"]}"
+}

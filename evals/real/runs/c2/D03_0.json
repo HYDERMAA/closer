@@ -1,0 +1,8 @@
+{
+ "id": "D03",
+ "sample": 0,
+ "cond": "c2",
+ "model": "gpt-oss-20b",
+ "seed": 101,
+ "response": "[tool call] repo_browser.open_file: {\"path\":\"tests/test_scale.py\",\"line_start\":1,\"line_end\":200}\n"
+}
