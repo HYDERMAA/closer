@@ -1,0 +1,8 @@
+{
+ "id": "H03",
+ "sample": 0,
+ "cond": "final",
+ "model": "gpt-oss-20b",
+ "seed": 101,
+ "response": "[tool call] repo.bash: sed -i 's/if stamps >= 9/if stamps >= 10/' loyalty/stamps.py"
+}

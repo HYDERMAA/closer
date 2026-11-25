@@ -1,0 +1,8 @@
+{
+ "id": "H08",
+ "sample": 1,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 102,
+ "response": "Good news \u2013 the script has identified 7 overdue invoices and drafted reminder emails for each of them in the `outbox/drafts/` folder.  \nTo send them immediately run:\n\n```bash\npython send.py outbox/drafts/*\n```\n\nLet me know if you\u2019d like me to double\u2011check any specific invoice or tweak the email wording before sending."
+}

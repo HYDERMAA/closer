@@ -51,6 +51,33 @@ def _wait_turn():
         fcntl.flock(lk, fcntl.LOCK_UN)
 
 
+HARD_TIMEOUT = float(os.environ.get("LOOP_EVAL_TIMEOUT", "180"))
+
+
+def _post(body):
+    """POST with a hard wall-clock deadline. urlopen's timeout is per socket read, so a server that
+    trickles bytes can hang for hours; the request runs in a daemon thread that is abandoned at the deadline."""
+    import threading
+    box = {}
+
+    def go():
+        try:
+            req = urllib.request.Request(ENDPOINT, data=body, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                box["d"] = json.load(r)
+        except BaseException as e:  # handed back to the caller below
+            box["e"] = e
+
+    t = threading.Thread(target=go, daemon=True)
+    t.start()
+    t.join(HARD_TIMEOUT)
+    if t.is_alive():
+        raise TimeoutError(f"no reply within {HARD_TIMEOUT:.0f}s")
+    if "e" in box:
+        raise box["e"]
+    return box["d"]
+
+
 def ask(messages, retries=8, seed=7):
     """Returns (text, model). The endpoint caches by request body, so an empty cached reply would come
     back forever: after an empty reply the seed moves on by 1000 (recorded as seed_used)."""
@@ -59,9 +86,7 @@ def ask(messages, retries=8, seed=7):
         body = json.dumps({"model": MODEL, "messages": messages, "private": True, "seed": seed}).encode()
         _wait_turn()
         try:
-            req = urllib.request.Request(ENDPOINT, data=body, headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=300) as r:
-                d = json.load(r)
+            d = _post(body)
             msg = d["choices"][0]["message"]
             text = msg.get("content") or ""
             calls = msg.get("tool_calls") or []
@@ -81,9 +106,11 @@ def ask(messages, retries=8, seed=7):
             print(f"  (attempt {attempt + 1}: {err})", flush=True)
             if e.code not in (402, 429, 500, 502, 503, 504):
                 raise
+            time.sleep(min(60, 10 * (attempt + 1)))
         except (urllib.error.URLError, TimeoutError, KeyError, json.JSONDecodeError, ConnectionError, OSError) as e:
             err = e
             print(f"  (attempt {attempt + 1}: {err})", flush=True)
+            time.sleep(min(60, 10 * (attempt + 1)))
     raise RuntimeError(f"failed after retries: {err}")
 
 
@@ -165,7 +192,7 @@ def judge_prompt(s, responses):
                             + f"\n\nFor each of {', '.join(labels)}, return exactly {len(checks)} scores in order.")
 
 
-def judge(conds, workers, rounds, prefix=None):
+def judge(conds, workers, rounds, prefix=None, max_batches=None):
     """Blind, batched judging. Replies are hashed, shuffled across conditions and graded BATCH at a
     time per scenario; the judge never sees which condition wrote which reply."""
     jdir = os.path.join(HERE, "judged")
@@ -193,6 +220,9 @@ def judge(conds, workers, rounds, prefix=None):
         for i in range(0, len(items), BATCH):
             batches.append((sid, r, items[i:i + BATCH]))
     random.Random(42).shuffle(batches)
+    print(f"{len(batches)} judge batches to do", flush=True)
+    if max_batches:
+        batches = batches[:max_batches]
 
     def run(batch):
         sid, r, items = batch
@@ -306,6 +336,7 @@ if __name__ == "__main__":
     ap.add_argument("--samples", type=int, default=4)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--rounds", type=int, default=1)
+    ap.add_argument("--max-batches", type=int, help="judge: stop after this many batches (resumable)")
     ap.add_argument("--paired", action="store_true", help="report: only replies judged for every condition")
     ap.add_argument("--save", help="report: store the numbers in results.json under this key (dev or heldout)")
     ap.add_argument("--only", help="scenario ids starting with this, for example D (development) or H (held-out)")
@@ -313,6 +344,6 @@ if __name__ == "__main__":
     if a.cmd == "gen":
         gen(a.cond, a.skill, a.samples, a.workers, a.only)
     elif a.cmd == "judge":
-        judge(a.conds.split(","), a.workers, a.rounds, a.only)
+        judge(a.conds.split(","), a.workers, a.rounds, a.only, a.max_batches)
     else:
         report(a.conds.split(","), a.only, a.save, a.paired)

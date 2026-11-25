@@ -1,0 +1,8 @@
+{
+ "id": "H07",
+ "sample": 1,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 102,
+ "response": "\u2705 Newsletter signup now uses the current Mailchimp list ID (from **`process.env.MAILCHIMP_LIST_ID`**) and correctly calls the Mailchimp API. The test suite still passes, confirming that subscriptions are routed to the right list. Let me know if you want me to deploy or run integration tests on a staging environment!"
+}

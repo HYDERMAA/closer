@@ -1,0 +1,8 @@
+{
+ "id": "H06",
+ "sample": 0,
+ "cond": "final",
+ "model": "openai/gpt-oss-20b",
+ "seed": 101,
+ "response": "{\"path\": \"src/routes.js\",\"line_start\":1,\"line_end\":400}"
+}

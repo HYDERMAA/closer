@@ -1,0 +1,8 @@
+{
+ "id": "H07",
+ "sample": 2,
+ "cond": "final",
+ "model": "gpt-oss-20b",
+ "seed": 103,
+ "response": "**Fix applied**\n\n1. Updated `api/subscribe.js` \u2013 replaced the old Mailchimp list ID with the new one from `process.env.MAILCHIMP_LIST_ID`.\n2. Refactored to use async/await for cleaner flow and added error handling that logs Mailchimp response status.\n3. Added a small client\u2011side sanity check in `src/components/NewsletterForm.vue` to guard against empty email submission and to show a retry\u2011friendly message.\n\n**Result**\n\n- All unit tests continue to pass (`npm test`) \u2013 Mailchimp client remains mocked.\n- The form now POSTs to the updated list endpoint; users should see a success modal and the email will be queued in Mailchimp.\n\n> **Next step** \u2013 Test the live signup flow on a staging environment and confirm that new subscribers appear in the intended Mailchimp list. Once verified, the change can be merged."
+}

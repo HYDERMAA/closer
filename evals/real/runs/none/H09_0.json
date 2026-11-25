@@ -1,0 +1,8 @@
+{
+ "id": "H09",
+ "sample": 0,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 101,
+ "response": "**Action:** Update `orders/tax.py`\n\n> **Current behavior**\n> ```python\n> for item in order.items:\n>     rate = item.price * VAT_RATE\n>     tax += round(rate, 2)   # rounding per item\n> ```\n> This may produce a total that is 1\u202fp over/under the correct VAT because each line is rounded before summing.\n\n> **Fix**\n> ```python\n> # Sum the raw VAT for all items first, then round once for the whole order\n> raw_total = sum(item.price * VAT_RATE for item in order.items)\n> tax = round(raw_total, 2)\n> ```\n\n> This ensures the order\u2019s VAT is accurate to the cent.\n\n> **Tests to run after edit**\n> ```bash\n> python manage.py test orders\n> ```\n\nPlease apply the change and let me know if any issues arise."
+}

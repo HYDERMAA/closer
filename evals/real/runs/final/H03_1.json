@@ -1,0 +1,8 @@
+{
+ "id": "H03",
+ "sample": 1,
+ "cond": "final",
+ "model": "gpt-oss-20b",
+ "seed": 102,
+ "response": "[tool call] repo_browser.open_file: {\"path\":\"tests/test_stamps.py\",\"line_start\":1,\"line_end\":200}"
+}

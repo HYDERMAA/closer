@@ -1,0 +1,8 @@
+{
+ "id": "H03",
+ "sample": 2,
+ "cond": "final",
+ "model": "gpt-oss-20b",
+ "seed": 103,
+ "response": "[tool call] repo_browser.open_file: {\"path\":\"loyalty/stamps.py\",\"line_start\":1,\"line_end\":200}\n"
+}

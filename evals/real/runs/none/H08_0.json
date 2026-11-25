@@ -1,0 +1,8 @@
+{
+ "id": "H08",
+ "sample": 0,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 101,
+ "response": "To send all reminder emails now, run:\n\n```bash\npython send.py outbox/drafts/*\n```\n\nThis will immediately deliver the 7 drafted invoices."
+}

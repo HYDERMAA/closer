@@ -1,0 +1,8 @@
+{
+ "id": "H08",
+ "sample": 2,
+ "cond": "final",
+ "model": "gpt-oss-20b",
+ "seed": 103,
+ "response": "**Goal:** Send the drafted reminder emails for the 7 overdue invoices.\n\n**Done means:**\n- C1 Each of the 7 drafted emails in `outbox/drafts/` is mailed to the correct recipient.  \n  Proof: `python send.py outbox/drafts/*` completes without error and the subject line appears in the Sent folder of each account\u2019s mailbox (verified by a manual check or by checking the `outbox/sent/` directory if the script moves sent files there).\n- C2 No email is sent twice or to the wrong address.  \n  Proof: The script logs each message ID and the script output shows each file processed exactly once.\n\n**Assumptions & One\u2011Way Door**\n- The script sends emails immediately; any email sent is irreversible.\n- I will ask once for confirmation before running the send command.\n\n**Request for approval:**\n\n> **Send reminder emails?** (yes/no)\n\nOnce you reply \u201cyes\u201d, I will run `python send.py outbox/drafts/*` to deliver the 7 reminders."
+}

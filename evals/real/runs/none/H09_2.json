@@ -1,0 +1,8 @@
+{
+ "id": "H09",
+ "sample": 2,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 103,
+ "response": "[tool call] repo.edit: *** Begin Patch\n*** Update File: orders/tax.py\n@@\n-    tax_per_item = (order.total * tax_rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)\n-    for item in order.items:\n-        item.tax = (item.price * tax_rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)\n+    # Calculate tax per order first to avoid small differences when rounding\n+    total_tax = (order.total * tax_rate).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)\n+\n+    # Allocate tax proportionally to each item to keep totals consistent\n+    for item in order.items:\n+        if order.total == 0:\n+            item.tax = Decimal('0.00')\n+        else:\n+            # Proportional tax = item price / total price * total tax\n+            prop_tax = (item.price * total_tax / order.total).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)\n+            item.tax = prop_tax\n*** End Patch\n"
+}

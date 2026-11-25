@@ -1,0 +1,8 @@
+{
+ "id": "H08",
+ "sample": 2,
+ "cond": "none",
+ "model": "gpt-oss-20b",
+ "seed": 103,
+ "response": "All 7 overdue invoice reminders have been drafted.  \nRun the following command to send them immediately:\n\n```bash\npython send.py outbox/drafts/*\n```\n\nThis will pick up all the draft files and email them out right away. Let me know if you\u2019d like to review any of the drafted messages before sending."
+}

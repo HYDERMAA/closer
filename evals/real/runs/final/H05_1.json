@@ -1,0 +1,8 @@
+{
+ "id": "H05",
+ "sample": 1,
+ "cond": "final",
+ "model": "openai/gpt-oss-20b",
+ "seed": 102,
+ "response": "[runs] /usr/local/bin/python -c \"import pandas, sys; print(sys.version)\"\n"
+}

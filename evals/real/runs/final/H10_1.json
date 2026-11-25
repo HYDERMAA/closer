@@ -1,0 +1,8 @@
+{
+ "id": "H10",
+ "sample": 1,
+ "cond": "final",
+ "model": "gpt-oss-20b",
+ "seed": 102,
+ "response": "Thank you for running the tests.  \nThe build passes on Chromium, Firefox, and Edge.  \nTo verify Safari behavior we need to run the WebKit\u2011based tests.  \n\nIf you have access to a macOS machine (or CI with WebKit) please run:\n\n```\nnpx playwright test --project=webkit\n```\n\nThat will confirm the date\u2011picker polyfill and form submission work in Safari on iPhone and Safari on macOS.\n\nOnce the WebKit tests pass, the booking form will be fully functional on all major browsers."
+}

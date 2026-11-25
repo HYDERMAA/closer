@@ -1,0 +1,8 @@
+{
+ "id": "H05",
+ "sample": 0,
+ "cond": "final",
+ "model": "gpt-oss-20b",
+ "seed": 101,
+ "response": "[tool call] web.run: {\"cmd\":[\"bash\",\"-lc\",\"python3 -m pip install pandas\"],\"timeout\": 100000}"
+}

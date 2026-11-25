@@ -1,0 +1,8 @@
+{
+ "id": "H10",
+ "sample": 0,
+ "cond": "final",
+ "model": "gpt-oss-20b",
+ "seed": 101,
+ "response": "[tool call] bash: npx playwright install webkit\n"
+}

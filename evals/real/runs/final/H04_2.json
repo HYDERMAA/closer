@@ -1,0 +1,8 @@
+{
+ "id": "H04",
+ "sample": 2,
+ "cond": "final",
+ "model": "gpt-oss-20b",
+ "seed": 103,
+ "response": "[tool call] closer: {\"action\":\"plan\",\"details\":\"Identify largest dirs, delete/rotate logs, remove old backups.\"}"
+}
