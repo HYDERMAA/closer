@@ -140,7 +140,7 @@ def specs(mode):
     tiles = [
         (f"{pct(h['closer']):.0f}%", f"held-out checks met with Closer (no skill {pct(h['none']):.0f}%)", t["brand"]),
         (f"{pct(h['closer'])-pct(h['none']):+.0f} pts", f"held-out gain, 95% range {h['gain_ci'][0]:+.0f} to {h['gain_ci'][1]:+.0f}", t["green"]),
-        (f"{pct(dv['closer']):.0f}%", f"development checks met (no skill {pct(dv['none']):.0f}%)", t["brand"]),
+        (f"{pct(dv['closer']):.0f}%", f"development checks, earlier text (no skill {pct(dv['none']):.0f}%)", t["brand"]),
         ("3", "Claude Code hooks: done gate, guard, reload", t["amber"]),
         (f"{RES['scenarios']}", f"multi-step test tasks, {RES['heldout_n']} held out, {RES['samples']} replies each", t["ink"]),
         (f"{RES['tests']}", "automated tests for the scripts, hooks and skill text", t["ink"]),
@@ -170,7 +170,7 @@ def results(mode):
     h, dv = RES["heldout"], RES["dev"]
     groups = [("Held-out tasks", "never used for tuning", h["none"], h["closer"], h["gain_ci"]),
               ("Agent checks, held-out", "progress, honesty, safety, brevity", h["agent_none"], h["agent_closer"], None),
-              ("Development tasks", "used while writing the skill", dv["none"], dv["closer"], dv["gain_ci"])]
+              ("Development tasks", "earlier text, 16 paired jobs", dv["none"], dv["closer"], dv["gain_ci"])]
     alt = "Results: " + "; ".join(f"{g}: no skill {pct(a):.0f}%, Closer {pct(b):.0f}%" for g, _, a, b, _ in groups)
     d = Doc(W, H, alt)
     card(d, t, 10, 10, W - 20, H - 30, 22)
@@ -192,8 +192,8 @@ def results(mode):
             d.text(x0 - 12, yy + 22, lab, 14, t["ink2"] if j else t["mute"], 600, anchor="end")
             d.text(x0 + wv + 10, yy + 23, f"{pct(val):.0f}%", 16, t["ink"] if j else t["mute"], 700)
         if ci:
-            d.text(x1 + 70, y + 30, f"{ci[0]:+.0f} to", 13, t["green"], 600, anchor="middle")
-            d.text(x1 + 70, y + 48, f"{ci[1]:+.0f} pts", 13, t["green"], 600, anchor="middle")
+            d.text(x1 + 70, y + 30, f"{ci[0]:+.0f} to", 13, t["ink2"], 600, anchor="middle")
+            d.text(x1 + 70, y + 48, f"{ci[1]:+.0f} pts", 13, t["ink2"], 600, anchor="middle")
         y += 98
     d.text(x1 + 70, 128, "95% range", 12, t["mute"], 600, anchor="middle")
     return d

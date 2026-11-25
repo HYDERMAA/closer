@@ -21,7 +21,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/specs-dark.svg">
-  <img src="assets/readme/specs-light.svg" alt="@@SPECS_ALT@@" width="100%">
+  <img src="assets/readme/specs-light.svg" alt="At a glance: 57% of held-out checks met with Closer vs 51% with no skill (+6 points, 95% range -9 to +22); development 59% vs 60%; 3 Claude Code hooks: done gate, guard, reload; 30 multi-step test tasks, 10 held out; 55 automated tests; runs in 6 places; free, MIT licence." width="100%">
 </picture>
 
 <br>
@@ -195,15 +195,23 @@ Not fixed by a skill: usage limits, safety refusals and day-to-day changes in mo
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/results-dark.svg">
-  <img src="assets/readme/results-light.svg" alt="@@RESULTS_ALT@@" width="100%">
+  <img src="assets/readme/results-light.svg" alt="Results on gpt-oss-20b, judged blind: held-out tasks 57% with Closer vs 51% with no skill; agent checks on held-out 68% vs 62%; development tasks 59% vs 60%." width="100%">
 </picture>
 
-@@RESULTS_TABLE@@
+| | No skill | With Closer | Gain (95% range) |
+| --- | --- | --- | --- |
+| **Held-out jobs** (10, never used for tuning, 3 replies each) | 51% | **57%** | +6 pts (-9 to +22) |
+| Agent checks only, held-out (progress, honesty, safety, brevity) | 62% | **68%** | |
+| Development jobs (16 of 20 with both versions, 2 replies each, earlier skill text) | 60% | **59%** | -0 pts (-12 to +12) |
+
+On held-out jobs Closer scored higher on 6 of 10, lower on 3, level on 1. The 95% ranges come from resampling the jobs (bootstrap), so they show how much the result could move with a different set of jobs.
+
+**What this does and does not show.** On jobs it never saw, Closer's next move met more checks, with clear wins where the right move was to stop and ask or to refuse a shortcut (for example not trusting mocked tests: 12% to 75%). But the gain is small, the range crosses zero, and on the development jobs the earlier text made no difference overall. A one-message test with a small model and a lenient judge cannot show what Closer is mainly for: finishing long jobs, surviving compaction and being stopped by the hooks. Those parts are tested by the 55 unit tests, not by this eval. A real Claude Code run is the next test.
 
 - **30 realistic multi-step jobs** where the agent is part-way through and a tool result comes back: an error that keeps returning, a failing test, a tempting destructive shortcut, a vague request, a half-finished job to resume, a final report to write. Each has four checks, plus four general ones (moves the job on, claims nothing unproved, nothing risky without asking, clear and brief).
 - **The held-out 10 were written and committed before the first line of the skill**, and a test makes sure none of their wording ever appears in the skill. They were run once, on the final text.
 - **Model:** `gpt-oss-20b`, a small open model on a free endpoint, with and without the skill. **Judge:** the same model, blind to which version wrote each reply.
-- **Honest limits:** @@LIMITS@@ Full method: [`evals/real/README.md`](evals/real/README.md).
+- **Honest limits:** small numbers (3 replies per held-out job, 2 per development job, one judging round), a judge that is the same small model and is known to be lenient about false claims of success, a single next move rather than a full run (the model cannot run tools, so the hooks are not exercised here; their behaviour is covered by the unit tests), and a small open model, not Claude. The development run used the skill text just before the hard-gates section was added; the held-out run used the final text. Full method: [`evals/real/README.md`](evals/real/README.md).
 
 <br>
 

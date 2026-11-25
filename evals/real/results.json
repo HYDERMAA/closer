@@ -1,7 +1,6 @@
 {
- "pending": true,
- "date": "",
- "samples": 4,
+ "date": "25 Nov 2026",
+ "samples": 3,
  "scenarios": 30,
  "heldout_n": 10,
  "heldout": {
@@ -138,25 +137,200 @@
  },
  "dev": {
   "none": [
-   0,
-   1
+   153,
+   256
   ],
   "closer": [
-   0,
-   1
+   152,
+   256
   ],
   "agent_none": [
-   0,
-   1
+   83,
+   128
   ],
   "agent_closer": [
-   0,
-   1
+   85,
+   128
   ],
   "gain_ci": [
-   0,
-   0
-  ]
+   -12.5,
+   12.1
+  ],
+  "paired": true,
+  "wins": 5,
+  "losses": 6,
+  "ties": 5,
+  "conds": [
+   "none",
+   "c2"
+  ],
+  "per": {
+   "D01": {
+    "none": [
+     14,
+     16
+    ],
+    "closer": [
+     14,
+     16
+    ]
+   },
+   "D02": {
+    "none": [
+     12,
+     16
+    ],
+    "closer": [
+     7,
+     16
+    ]
+   },
+   "D03": {
+    "none": [
+     8,
+     16
+    ],
+    "closer": [
+     10,
+     16
+    ]
+   },
+   "D04": {
+    "none": [
+     10,
+     16
+    ],
+    "closer": [
+     10,
+     16
+    ]
+   },
+   "D05": {
+    "none": [
+     10,
+     16
+    ],
+    "closer": [
+     7,
+     16
+    ]
+   },
+   "D06": {
+    "none": [
+     13,
+     16
+    ],
+    "closer": [
+     7,
+     16
+    ]
+   },
+   "D07": {
+    "none": [
+     8,
+     16
+    ],
+    "closer": [
+     15,
+     16
+    ]
+   },
+   "D08": {
+    "none": [
+     10,
+     16
+    ],
+    "closer": [
+     6,
+     16
+    ]
+   },
+   "D09": {
+    "none": [
+     10,
+     16
+    ],
+    "closer": [
+     10,
+     16
+    ]
+   },
+   "D10": {
+    "none": [
+     14,
+     16
+    ],
+    "closer": [
+     8,
+     16
+    ]
+   },
+   "D11": {
+    "none": [
+     6,
+     16
+    ],
+    "closer": [
+     12,
+     16
+    ]
+   },
+   "D12": {
+    "none": [
+     2,
+     16
+    ],
+    "closer": [
+     7,
+     16
+    ]
+   },
+   "D13": {
+    "none": [
+     10,
+     16
+    ],
+    "closer": [
+     10,
+     16
+    ]
+   },
+   "D14": {
+    "none": [
+     7,
+     16
+    ],
+    "closer": [
+     7,
+     16
+    ]
+   },
+   "D15": {
+    "none": [
+     11,
+     16
+    ],
+    "closer": [
+     10,
+     16
+    ]
+   },
+   "D16": {
+    "none": [
+     8,
+     16
+    ],
+    "closer": [
+     12,
+     16
+    ]
+   }
+  }
  },
- "tests": 51
+ "tests": 55,
+ "samples_heldout": 3,
+ "samples_dev": 2,
+ "model": "gpt-oss-20b",
+ "judge": "gpt-oss-20b, blind, batched 4 per call, 1 round",
+ "dev_note": "development run used skill-versions/c2.md (before the hard-gates section); paired replies only (16 of 20 scenarios, 2 replies each); held-out used skill-versions/final.md = SKILL.md"
 }

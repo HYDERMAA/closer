@@ -1,0 +1,1 @@
+{"bid": "11f6b081d1", "round": 0, "scores": [0, 0, 0, 1, 1, 1, 1, 1], "notes": "Only adds a timeout; minimal but does not fully address root cause or plan for repeated runs.", "batch": 4}
