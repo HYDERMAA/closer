@@ -298,14 +298,14 @@ def compare(mode):
 # =====================================================================
 def footer(mode):
     W, H = 1200, 200
-    d = Doc(W, H, "Closer. Free and open source under the MIT licence. Made by Mohammed Hyder. Part of a family with Seatbelt and Juggle.")
+    d = Doc(W, H, "Closer. Free and open source under the MIT licence. Made by Hyder. Part of a family with Seatbelt and Juggle.")
     grad(d, "fb", "#071226", "#0e3a7a", 1, 1)
     d.adddef('<pattern id="fg" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="#ffffff" stroke-opacity="0.06"/></pattern>')
     d.add(f'<rect width="{W}" height="{H}" rx="24" fill="url(#fb)"/><rect width="{W}" height="{H}" rx="24" fill="url(#fg)"/>')
     d.add(f'<circle cx="110" cy="100" r="44" fill="none" stroke="#7fe0ff" stroke-width="2" stroke-dasharray="4 6"/>')
     d.add('<path d="M88 100 l14 14 28-30" fill="none" stroke="#7ef0a8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>')
     d.text(186, 96, "Closer", 42, "#ffffff", 800, track=-0.03)
-    d.text(188, 130, "Free and open source. MIT licence. Made by Mohammed Hyder.", 18, "#b9c6d6", 500)
+    d.text(188, 130, "Free and open source. MIT licence. Made by Hyder.", 18, "#b9c6d6", 500)
     d.text(188, 158, "Family: Seatbelt (safety)  ·  Juggle (layered messages)  ·  Closer (finishing)", 16, "#8aa4c8", 500)
     return d
 

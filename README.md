@@ -310,7 +310,7 @@ No. The skill is text and the scripts write local files in `.loop/`. No accounts
 <br>
 
 <p align="center">
-  <img src="assets/readme/footer.svg" alt="Closer. Free and open source under the MIT licence. Made by Mohammed Hyder. Part of a family with Seatbelt and Juggle." width="100%">
+  <img src="assets/readme/footer.svg" alt="Closer. Free and open source under the MIT licence. Made by Hyder. Part of a family with Seatbelt and Juggle." width="100%">
 </p>
 
 <p align="center"><a href="#top">Back to top</a> &nbsp;·&nbsp; <a href="LICENSE">MIT licence</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp; <a href="evals/real/README.md">How it is tested</a></p>

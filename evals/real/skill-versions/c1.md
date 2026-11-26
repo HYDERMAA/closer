@@ -3,7 +3,7 @@ name: closer
 description: Gets a task done start to finish. Writes what done means, plans, works step by step, proves each step with real evidence, recovers from errors, asks before risky moves, then reports.
 license: MIT (see LICENSE.txt)
 metadata:
-  author: Mohammed Hyder
+  author: Hyder
   version: "1.0.0"
   homepage: https://github.com/HYDERMAA/closer
 ---
