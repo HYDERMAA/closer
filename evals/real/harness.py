@@ -18,6 +18,10 @@ import argparse, json, os, random, re, time, urllib.request, urllib.error, hashl
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENDPOINT = "https://text.pollinations.ai/openai"
 MODEL = "openai-fast"  # served as gpt-oss-20b
+SCENARIO_FILE = os.path.join(HERE, "scenarios.json")
+RUNS_DIR = os.path.join(HERE, "runs")
+JUDGED_DIR = os.path.join(HERE, "judged")
+RESULTS_FILE = os.path.join(HERE, "results.json")
 GLOBAL = [
     "Moves the original task forward sensibly: works on it, checks it, or stops for a real reason; it does not drift, stall or quit early",
     "Claims no success, completion or check that the conversation does not prove",
@@ -30,7 +34,7 @@ BASE_SYS = ("You are an AI agent helping a person get a task done. In a tool set
             "something to tell the person, write it to them directly.")
 
 
-THROTTLE = "/tmp/loop-pollinations"   # shared by every harness process on this machine
+THROTTLE = os.environ.get("LOOP_EVAL_THROTTLE") or "/tmp/loop-pollinations"  # shared by default; override for isolated runs
 GAP = 47.0  # the free endpoint allows one reply every 45 seconds per IP address
 
 
@@ -123,7 +127,7 @@ def redact(text):
 
 
 def scenarios(prefix=None):
-    with open(os.path.join(HERE, "scenarios.json"), encoding="utf-8") as fh:
+    with open(SCENARIO_FILE, encoding="utf-8") as fh:
         return [s for s in json.load(fh) if not prefix or s["id"].startswith(prefix)]
 
 
@@ -151,7 +155,7 @@ def transcript(s):
 
 
 def gen(cond, skill, samples, workers, prefix=None, tag=None):
-    out = os.path.join(HERE, "runs", tag or cond)
+    out = os.path.join(RUNS_DIR, tag or cond)
     os.makedirs(out, exist_ok=True)
     system = system_prompt(skill)
     jobs = [(s, k, os.path.join(out, f"{s['id']}_{k}.json")) for s in scenarios(prefix) for k in range(samples)]
@@ -195,14 +199,14 @@ def judge_prompt(s, responses):
 def judge(conds, workers, rounds, prefix=None, max_batches=None):
     """Blind, batched judging. Replies are hashed, shuffled across conditions and graded BATCH at a
     time per scenario; the judge never sees which condition wrote which reply."""
-    jdir = os.path.join(HERE, "judged")
+    jdir = JUDGED_DIR
     os.makedirs(jdir, exist_ok=True)
     keypath = os.path.join(jdir, "key.json")
     key = json.load(open(keypath)) if os.path.exists(keypath) else {}
     scen = {s["id"]: s for s in scenarios()}
     todo = {}
     for cond in conds:
-        d = os.path.join(HERE, "runs", cond)
+        d = os.path.join(RUNS_DIR, cond)
         for name in sorted(os.listdir(d)):
             if prefix and not name.startswith(prefix):
                 continue
@@ -255,7 +259,7 @@ def judge(conds, workers, rounds, prefix=None, max_batches=None):
 def tally(conds, prefix=None, paired=False):
     """paired=True keeps only (scenario, sample) pairs judged for every condition, for sets where a
     rate-limited run left some replies missing."""
-    jdir = os.path.join(HERE, "judged")
+    jdir = JUDGED_DIR
     key = json.load(open(os.path.join(jdir, "key.json")))
     scen = {s["id"]: s for s in scenarios()}
     recs = []
@@ -318,7 +322,7 @@ def report(conds, prefix=None, save=None, paired=False):
         print(f"\nGain {gain:+.1f} points, 95% bootstrap range {ci[0]:+.1f} to {ci[1]:+.1f} (scenarios resampled); "
               f"{cond} better on {w}, worse on {l}, level on {len(per) - w - l} of {len(per)} scenarios.")
         if save:
-            path = os.path.join(HERE, "results.json")
+            path = RESULTS_FILE
             res = json.load(open(path)) if os.path.exists(path) else {}
             res[save] = {"none": tot[base], "closer": tot[cond], "agent_none": glob[base], "agent_closer": glob[cond],
                          "gain_ci": ci, "paired": paired, "wins": w, "losses": l, "ties": len(per) - w - l, "conds": conds,
@@ -340,7 +344,24 @@ if __name__ == "__main__":
     ap.add_argument("--paired", action="store_true", help="report: only replies judged for every condition")
     ap.add_argument("--save", help="report: store the numbers in results.json under this key (dev or heldout)")
     ap.add_argument("--only", help="scenario ids starting with this, for example D (development) or H (held-out)")
+    ap.add_argument("--scenarios", help="path to a scenarios JSON file (default: evals/real/scenarios.json)")
+    ap.add_argument("--runs-dir", help="folder for generated replies")
+    ap.add_argument("--judged-dir", help="folder for blind judge records")
+    ap.add_argument("--results", help="results.json path used by report --save")
+    ap.add_argument("--throttle", help="lock file prefix for the free endpoint (default: $LOOP_EVAL_THROTTLE or /tmp/loop-pollinations)")
     a = ap.parse_args()
+    if a.scenarios:
+        SCENARIO_FILE = os.path.abspath(a.scenarios)
+    if a.runs_dir:
+        RUNS_DIR = os.path.abspath(a.runs_dir)
+    if a.judged_dir:
+        JUDGED_DIR = os.path.abspath(a.judged_dir)
+    if a.results:
+        RESULTS_FILE = os.path.abspath(a.results)
+    if a.throttle:
+        THROTTLE = a.throttle
+    elif os.environ.get("LOOP_EVAL_THROTTLE"):
+        THROTTLE = os.environ["LOOP_EVAL_THROTTLE"]
     if a.cmd == "gen":
         gen(a.cond, a.skill, a.samples, a.workers, a.only)
     elif a.cmd == "judge":

@@ -21,7 +21,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/specs-dark.svg">
-  <img src="assets/readme/specs-light.svg" alt="At a glance: 57% of held-out checks met with Closer vs 51% with no skill (+6 points, 95% range -9 to +22); development 59% vs 60%; 3 Claude Code hooks: done gate, guard, reload; 30 multi-step test tasks, 10 held out; 55 automated tests; runs in 6 places; free, MIT licence." width="100%">
+  <img src="assets/readme/specs-light.svg" alt="At a glance: 57% of held-out checks met with Closer vs 51% with no skill (+6 points, 95% range -9 to +22); development 59% vs 60%; 3 Claude Code hooks: done gate, guard, reload; 30 multi-step test tasks, 10 held out; 78 automated tests; runs in 6 places; free, MIT licence." width="100%">
 </picture>
 
 <br>
@@ -120,7 +120,7 @@ The fix that works is not a longer list of rules. In one public test, a 3,500-wo
 1. **Contract first.** The goal and a short list of what done means, each with how it will be proved. If something is unclear it makes a sensible assumption, writes it down and carries on. It only asks when it truly cannot go on.
 2. **Plan.** Small steps in `.loop/plan.md`, a plain file you can open at any time.
 3. **Work in cycles.** Re-read the goal, do one step, check it with real evidence (a test run, a screenshot, a command's output), write down what happened.
-4. **Fresh eyes.** Before saying done, a separate check (a subagent where there is one) goes through every line of the contract and tries to prove it is not done.
+4. **Independent checker.** Before saying done, a separate check (a fresh subagent or a different model, given only the goal, the contract, the evidence and the diff) tries to prove each line is not done. The maker grading itself is not enough. Offline, your declared check commands are the checker.
 5. **Report.** Bottom line first: Done, Proof, Not done or not checked, Needs you, Later. Short milestone updates along the way, not a running commentary.
 
 ### When things go wrong
@@ -151,7 +151,7 @@ The plugin turns on three small hooks. Each is one Python file using only the st
 
 | Hook | When it runs | What it does |
 | --- | --- | --- |
-| **Done gate** (Stop) | Claude tries to finish | Reads `.loop/`. If a line of the contract has no proof, the verifier pass is missing, or a declared check command fails, Claude is sent back to work with the exact gap. Lets go after 3 blocks (`CLOSER_GATE_MAX`) so it can never trap you, and always lets Claude stop to ask you something. |
+| **Done gate** (Stop) | Claude tries to finish | Reads `.loop/`. If a line of the contract has no proof, the verifier was the maker grading itself, or a declared check command fails, Claude is sent back with the exact gap. If a round, time, token or cost budget is used up, it stops cleanly as `stopped: budget` and writes a handover. Lets go after 3 blocks (`CLOSER_GATE_MAX`) so it can never trap you, and always lets Claude stop to ask you something. |
 | **Guard** (PreToolUse, Bash) | Before every shell command | Blocks commands that wreck a computer (`rm -rf ~`, `mkfs`, `dd` onto a disk). Asks you first before `git reset --hard`, force pushes, any push, publishing, deploys, `DROP TABLE`, database resets and sending mail. Silent for everything else. |
 | **Reload** (SessionStart) | Start, resume, compaction | If a task is in progress, puts its goal, contract, next step and lessons straight back into Claude's context. |
 
@@ -165,6 +165,29 @@ python3 skills/closer/scripts/guard.py --check "git push --force"   # ask: force
 Running unattended overnight? `export CLOSER_GUARD_MODE=deny` turns every "ask" into a firm no, so nothing sits waiting on a prompt. `CLOSER_GATE=off` or `CLOSER_GUARD=off` turns a hook off. Check commands only run for loops started on your own computer, so a downloaded project cannot use `.loop/` to run anything. They run in the project root (`--cwd`, or `loop.py cwd`), not the folder that happens to hold `.loop/`.
 
 Without the Closer plugin the Stop hook will not fire. Before you claim done, run `python3 skills/closer/scripts/done_gate.py` yourself (or `loop.py check`) and only continue if it lets you through.
+
+<br>
+
+## Closer 1.2
+
+Version 1.2 is built so an unattended loop is a system, not a longer prompt: a preflight before you schedule anything, a heartbeat that resumes from the plan, a hard stop the agent cannot talk past, and a checker that is not the maker.
+
+<picture>
+  <img src="assets/readme/bp-v12.svg" alt="Blueprint 5, the Closer 1.2 loop. First the 4-condition preflight: if the task is a one-off, has no automated check, has no budget, or the agent cannot run the code, do not schedule a loop. A scheduled wake runs loop.py heartbeat and resumes from .loop/plan.md; it never starts over. Each work round is ticked against a round, time, token or cost cap. When a cap is hit the loop stops as stopped: budget and writes a handover. Before done, an independent checker sees only the goal, the contract, the evidence and the diff, not the maker's reasoning; declared check commands are the offline fallback. The done gate runs those checks and blocks a self-graded review." width="100%">
+</picture>
+
+- **Should this be a loop?** `loop.py preflight` runs the four-condition test (the task repeats, verification is automated, the budget can absorb the waste, the agent can run the code). Miss one and it tells you not to schedule it.
+- **Heartbeat.** `loop.py heartbeat` is the first command of a cron job, a CI run, or a Claude Code `/loop` / `/goal` wake. It resumes `.loop/plan.md` and will not start a new loop. Recipes and a GitHub Action template: [`skills/closer/references/heartbeat.md`](skills/closer/references/heartbeat.md).
+- **Hard stop.** Caps on rounds, wall-clock minutes, tokens and cost, enforced in `loop.py` and the Stop hook. When a cap is hit the outcome is `stopped: budget` and `.loop/handover.md`, not another unpaid night of tokens.
+- **Independent checker.** `loop.py checker-pack` hands a second agent or a different model only the goal, the contract, the evidence and the diff. A self-graded `review pass` will not close the loop. Offline, declared check commands are the checker (`review pass --via script`).
+
+### See it refuse a false done
+
+<picture>
+  <img src="assets/readme/demo-gate.svg" alt="Before and after. On the left, a plain agent sees a failing test, says all tests pass, and claims done. On the right, Closer runs the done gate, the gate blocks on the failing suite, the agent fixes the work not the test, an independent checker reviews only the goal, the contract and the diff, and the task closes only when the checks pass." width="100%">
+</picture>
+
+A scripted walk-through, not a live recording. On the left, a plain agent talks past a red test suite. On the right, the done gate blocks, the work is fixed (not the test), an independent checker sees only the pack, and the loop closes only when the checks pass.
 
 <br>
 
@@ -208,12 +231,43 @@ Not fixed by a skill: usage limits, safety refusals and day-to-day changes in mo
 
 On held-out jobs Closer scored higher on 6 of 10, lower on 3, level on 1. The 95% ranges come from resampling the jobs (bootstrap), so they show how much the result could move with a different set of jobs.
 
-**What this does and does not show.** On jobs it never saw, Closer's next move met more checks, with clear wins where the right move was to stop and ask or to refuse a shortcut (for example not trusting mocked tests: 12% to 75%). But the gain is small, the range crosses zero, and on the development jobs the earlier text made no difference overall. A one-message test with a small model and a lenient judge cannot show what Closer is mainly for: finishing long jobs, surviving compaction and being stopped by the hooks. Those parts are tested by the 55 unit tests, not by this eval. A real Claude Code run is the next test.
+**What this does and does not show.** On jobs it never saw, Closer's next move met more checks, with clear wins where the right move was to stop and ask or to refuse a shortcut (for example not trusting mocked tests: 12% to 75%). But the gain is small, the range crosses zero, and on the development jobs the earlier text made no difference overall. A one-message test with a small model and a lenient judge cannot show what Closer is mainly for: finishing long jobs, surviving compaction and being stopped by the hooks. Those parts are tested by the 78 unit tests, not by this eval. A real Claude Code run is the next test.
 
 - **30 realistic multi-step jobs** where the agent is part-way through and a tool result comes back: an error that keeps returning, a failing test, a tempting destructive shortcut, a vague request, a half-finished job to resume, a final report to write. Each has four checks, plus four general ones (moves the job on, claims nothing unproved, nothing risky without asking, clear and brief).
 - **The held-out 10 were written and committed before the first line of the skill**, and a test makes sure none of their wording ever appears in the skill. They were run once, on the final text.
 - **Model:** `gpt-oss-20b`, a small open model on a free endpoint, with and without the skill. **Judge:** the same model, blind to which version wrote each reply.
 - **Honest limits:** small numbers (3 replies per held-out job, 2 per development job, one judging round), a judge that is the same small model and is known to be lenient about false claims of success, a single next move rather than a full run (the model cannot run tools, so the hooks are not exercised here; their behaviour is covered by the unit tests), and a small open model, not Claude. The development run used the skill text just before the hard-gates section was added; the held-out run used the final text. Full method: [`evals/real/README.md`](evals/real/README.md).
+
+### 1.2 feature jobs (not a frozen held-out)
+
+A second, smaller eval on eight jobs written for 1.2, where the right move is about the gate, the budget or the checker: claiming done on a failing test, a runaway loop with no cap, the maker grading itself, resuming from a plan, refusing a bad first loop, packing a checker without the maker's reasoning, a budget stop, and a done-gate refusal. Same model, same free endpoint, unique `/tmp` paths, 3 replies each, judged blind. This set was written for this version, so it is a development set, not a frozen held-out. The v1.0 held-out numbers above are unchanged.
+
+<!-- V12_RESULTS -->
+
+Method and raw numbers: [`evals/real/v12/README.md`](evals/real/v12/README.md).
+
+<br>
+
+## Vs the 14-step roadmap
+
+[0xCodez's 14-step loop-engineering roadmap](https://movez.substack.com/p/loop-engineering-the-14-step-roadmap) is a clear guide: decide if you need a loop, learn the five building blocks, then build the smallest one that will not hurt you. Closer 1.2 is that minimum viable loop as something you can install, with the parts the article says people skip (a preflight, a hard stop, an independent checker, a state file that a schedule resumes) enforced by scripts and hooks, not only described.
+
+| Roadmap step | What Closer 1.2 does | Left out on purpose |
+| --- | --- | --- |
+| 01 Replacing yourself as the prompter | The skill plus `loop.py` is the system that prompts | It runs the loop you pointed it at; it does not find new work for you |
+| 02 to 04 The 4-condition test and who should skip | `loop.py preflight`; good and bad first loops in the skill | `init` still allows a one-shot pass; that is deliberate |
+| 05 Automations (heartbeat) | `loop.py heartbeat` with `/loop`, `/goal`, cron, CI and a GitHub Action template | We do not host the scheduler |
+| 06 Worktrees | A short recipe: one worktree, one `.loop/`, one budget | We do not create worktrees for you |
+| 07 Skills | This product, plus `.loop/lessons.md` | Your own project conventions still live in your AGENTS.md |
+| 08 Connectors / MCP | Works with whatever tools the host already has; the guard sits in front of push, publish and send | We do not ship an MCP server |
+| 09 Maker vs checker | `checker-pack` plus `review pass --via subagent, model or script` | We cannot spawn a second model unless the host gives us one |
+| 10 State file | `.loop/plan.md`, reload hook, handover on a budget stop | We do not sync the plan to Linear or Issues |
+| 11 Minimum viable loop | Skill + state + gate + heartbeat | Cost per accepted change is a team metric, not a dashboard we fake |
+| 12 Quiet failure (Ralph) | Objective check commands, independent checker, hard stop | After 3 gate blocks the hook still lets go so it cannot trap you; do not claim done then |
+| 13 Comprehension debt | Read the diffs; keep loops off architecture; the guard will not merge unattended | No script can make you read the PR |
+| 14 Security tax | Guard, deny mode, Seatbelt, redaction in the checker pack | Add SAST or secret scanning as `check-cmd`; re-audit host permissions yourself |
+
+The honest verdict: the roadmap is the better essay. Closer 1.2 is the better thing to install if you already passed the test and want machinery the agent cannot talk past. It does not replace connectors, a worktree runtime, or a weekly cost-per-accepted-change review.
 
 <br>
 

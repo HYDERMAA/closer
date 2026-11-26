@@ -1,0 +1,52 @@
+# Closer heartbeat: resume a loop on a schedule. Copy this file into
+# .github/workflows/ of the project the loop should work on, then fill in
+# the agent step. It never runs loop.py init.
+#
+# Before enabling it: loop.py preflight should pass, a budget should be set,
+# and one manual run should already be reliable. For unattended runs set
+# CLOSER_GUARD_MODE=deny.
+
+name: closer-heartbeat
+
+on:
+  schedule:
+    # 07:00 on weekday mornings. GitHub Actions cron is UTC.
+    - cron: "0 7 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  resume:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Resume from the plan
+        id: hb
+        env:
+          CLOSER_GUARD_MODE: deny
+        run: |
+          set -e
+          python3 skills/closer/scripts/loop.py heartbeat --tick | tee heartbeat.txt
+          status=$(head -1 heartbeat.txt)
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          echo "$status"
+          if [ "$status" = "STATUS: stopped: budget" ] && [ -f .loop/handover.md ]; then
+            echo "::notice::Closer stopped: budget"
+            cat .loop/handover.md
+          fi
+          if [ "$status" = "STATUS: none" ]; then
+            echo "::warning::No Closer loop in this repo. Not starting a new one."
+          fi
+
+      - name: Continue the loop
+        if: steps.hb.outputs.status == 'STATUS: active'
+        env:
+          CLOSER_GUARD_MODE: deny
+        run: |
+          echo "Hook your agent CLI here. Give it heartbeat.txt and .loop/plan.md."
+          echo "Do not run loop.py init. Do not start the task over."
+          # Example (uncomment and set secrets):
+          # your-agent --prompt-file heartbeat.txt

@@ -327,7 +327,7 @@
    }
   }
  },
- "tests": 55,
+ "tests": 78,
  "samples_heldout": 3,
  "samples_dev": 2,
  "model": "gpt-oss-20b",

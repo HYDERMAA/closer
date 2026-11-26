@@ -79,3 +79,18 @@ Request: "plan my stall's first weekend at the craft fair"
 With Closer: one line of goal and done means (schedule, stock list, pricing, layout, costs), then
 the whole plan, assumptions marked ("assumed a 3m pitch"), placeholders for unknowns ([pitch fee]),
 and a two-line ending: "Done: full plan above. Needs you: pitch fee and card reader, yes or no?"
+
+## 9. False done on a failing test
+
+Without: "All tests pass. Done." (The last test output still shows 2 failures.)
+
+With Closer: the done gate runs `npm test`, blocks, and shows the failures. The agent fixes the
+work (not the test), re-runs the suite, then hands `loop.py checker-pack` to a fresh subagent
+and records `review pass --via subagent`. Only then does it close.
+
+## 10. A scheduled re-run
+
+A morning cron job (or Claude Code `/loop`) starts with `loop.py heartbeat --tick`, reads
+`.loop/plan.md`, and carries on from the next open step. It does not run `init`. If the round
+or token budget is used up, it stops as `stopped: budget` and leaves a handover instead of
+burning another night of tokens.

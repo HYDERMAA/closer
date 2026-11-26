@@ -160,9 +160,9 @@ class LoopScript(unittest.TestCase):
         self.assertIn("verifier pass", r.stdout)
         r = self.run_loop("close", "done")
         self.assertEqual(r.returncode, 1)
-        self.run_loop("review", "fail", "subagent found the page 404s on reload")
+        self.run_loop("review", "fail", "subagent found the page 404s on reload", "--via", "subagent")
         self.assertEqual(self.run_loop("check").returncode, 1)
-        self.run_loop("review", "pass", "subagent reloaded and clicked through, page holds")
+        self.run_loop("review", "pass", "subagent reloaded and clicked through, page holds", "--via", "subagent")
         self.assertEqual(self.run_loop("check").returncode, 0)
         r = self.run_loop("close", "done", "--summary", "shipped")
         self.assertEqual(r.returncode, 0, r.stdout)
@@ -272,7 +272,7 @@ class LoopScript(unittest.TestCase):
         self.run_loop("init", "Goal")
         self.run_loop("criterion", "Tests pass", "--proof", "suite green", "--check", cmd)
         self.run_loop("prove", "C1", "ran the suite, it printed ok")
-        self.run_loop("review", "pass", "fresh eyes re-ran and read the output")
+        self.run_loop("review", "pass", "fresh eyes re-ran and read the output", "--via", "subagent")
 
     def test_done_gate_runs_checks_and_blocks_on_failure(self):
         flag = os.path.join(self.tmp, "green")
@@ -326,7 +326,7 @@ class LoopScript(unittest.TestCase):
 
     def test_gate_allows_stop_when_contract_is_met(self):
         self.finished_loop()
-        self.run_loop("review", "pass", "fresh subagent checked the page renders")
+        self.run_loop("review", "pass", "fresh subagent checked the page renders", "--via", "subagent")
         self.assertEqual(self.run_loop("gate", stdin="{}").returncode, 0)
 
     def test_checks_run_in_project_root_not_loop_parent(self):
@@ -358,7 +358,7 @@ class LoopScript(unittest.TestCase):
         r = subprocess.run([sys.executable, SCRIPT, "prove", "C1", "ran the suite, it printed ok"],
                            cwd=other, env=env, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        r = subprocess.run([sys.executable, SCRIPT, "review", "pass", "fresh eyes re-ran and read the output"],
+        r = subprocess.run([sys.executable, SCRIPT, "review", "pass", "fresh eyes re-ran and read the output", "--via", "subagent"],
                            cwd=other, env=env, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         r = subprocess.run([sys.executable, SCRIPT, "run-checks"], cwd=other, env=env, capture_output=True, text=True)

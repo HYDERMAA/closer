@@ -4,7 +4,7 @@ description: Gets a task done start to finish. Writes what done means, plans, wo
 license: MIT (see LICENSE.txt)
 metadata:
   author: Hyder
-  version: "1.1.0"
+  version: "1.2.0"
   homepage: https://github.com/HYDERMAA/closer
 ---
 
@@ -37,9 +37,11 @@ a chat app. In a chat app with no tools, use the chat mode in section 9.
    undo (list in section 6).
 7. **Stay on the goal.** Re-read the goal and the contract every cycle. Off-goal finds go in a
    "later" list and the final report. Do not fix them now.
-8. **Check with fresh eyes before done.** Run a separate verifier pass against the contract, as a
-   sceptic who did not write the work (a subagent if you have one). The maker grading itself is
-   not enough.
+8. **The maker cannot grade itself.** Before done, run a separate checker that sees only the
+   goal, the contract, the diff and the evidence, not your reasoning (`loop.py checker-pack`).
+   Prefer a fresh subagent or a different model (`review pass --via subagent|model`). Offline,
+   the declared check commands are the checker (`review pass --via script` after they pass).
+   Typing `review pass` yourself is not enough.
 9. **Finish, then report.** Done means every line proved, a passing verifier pass, the work cleaned
    up, and a short report with the proof. Never end with "shall I carry on?" when the next step
    is clear, and never wrap up early because the conversation is long: save state and continue.
@@ -107,17 +109,24 @@ Watch for proof that only looks like proof:
 - A check you could not run (missing tool, browser, account) is **unverified**, never passed.
 - Earlier "done" claims, yours or anyone's, are claims. Re-check before building on them.
 
-### The verifier pass (before you call it done)
+### The independent checker (before you call it done)
 
-Self-review is weak: models tend to approve their own work. So the last step is always a
-separate, sceptical check against the contract, not against your memory of what you did:
+Self-review is weak: models tend to approve their own work. The last step is always a
+separate, sceptical check against the contract, not against your memory of what you did.
 
-- In Claude Code or any agent with subagents: hand a fresh subagent the goal, the contract and
-  the diff or result, and ask it to try to prove each line false. Ask it to report only gaps that
-  break a line, and skip style.
-- Without subagents: re-read the contract cold, then look at the actual result (the file, the
-  page, the output) as if someone else made it. Try to break each line once.
-- A fail sends you back to the cycle. Record the result (`loop.py review pass|fail "..."`).
+1. Write the pack (goal, Done means, claimed evidence, checks and the git diff only; no plan,
+   attempts or reasoning):
+
+   `python3 skills/closer/scripts/loop.py checker-pack`
+
+2. Hand **that file only** to a fresh subagent, or to a different model (`CLOSER_CHECKER` or
+   `loop.py checker --cmd "..."`). Ask it to try to prove each line false and to report only gaps
+   that break a line, skip style. Record `loop.py review pass --via subagent|model "..."`.
+3. Offline, or with no second model: run the declared check commands (`loop.py run-checks` or the
+   done gate will run them) and record `loop.py review pass --via script "checks passed: ..."`.
+   This only works if you declared a real check (`criterion --check` or `loop.py check-cmd`).
+4. A fail sends you back to the cycle. A `review pass` without `--via`, or `--via self`, is the
+   maker grading itself and the done gate will not accept it.
 
 ## 5. Recover from errors
 
@@ -213,23 +222,23 @@ resets, compaction and new sessions. `skills/closer/scripts/loop.py` writes `.lo
 steps, evidence, attempts, assumptions, blockers, later):
 
 ```bash
-python3 skills/closer/scripts/loop.py init "Add a price filter to the shop page" -c "Filter shows only matching products, kept on reload" -p "filter, reload, screenshot"
-python3 skills/closer/scripts/loop.py criterion "Works at phone width" --proof "375px screenshot"
+python3 skills/closer/scripts/loop.py init "Add a price filter" -c "Filter shows matching products" -p "screenshot"
 python3 skills/closer/scripts/loop.py criterion "Tests pass" --proof "full suite green" --check "npm test"
-python3 skills/closer/scripts/loop.py check-cmd "npm run build"   # project-wide check the done gate must see pass
+python3 skills/closer/scripts/loop.py check-cmd "npm run build"
 python3 skills/closer/scripts/loop.py step "Find where products are listed"
 python3 skills/closer/scripts/loop.py start S1
 python3 skills/closer/scripts/loop.py done S1 --evidence "products render in shop/list.js lines 10-60"
-python3 skills/closer/scripts/loop.py fail S2 "TypeError: price is undefined (filter.js:14)" --next "prices are strings in the feed; parse first"
-python3 skills/closer/scripts/loop.py prove C1 "set max 20: 7 of 19 products shown, reload keeps it (screenshot)"
-python3 skills/closer/scripts/loop.py note assumption "Price bands use the shop's existing currency format"
+python3 skills/closer/scripts/loop.py fail S2 "TypeError: price is undefined (filter.js:14)" --next "parse prices"
+python3 skills/closer/scripts/loop.py prove C1 "set max 20: 7 of 19 shown, reload keeps it"
 python3 skills/closer/scripts/loop.py note blocker "Need the store API token to test live prices"
-python3 skills/closer/scripts/loop.py note later "Product images are very large; separate task"
-python3 skills/closer/scripts/loop.py review pass "fresh subagent tried to break C1 and C2; both hold"
+python3 skills/closer/scripts/loop.py review pass --via subagent "fresh subagent tried to break C1 and C2; both hold"
 python3 skills/closer/scripts/loop.py lesson "Tests here need the dev server running first (npm run dev)"
-python3 skills/closer/scripts/loop.py resume        # first thing after any reset: state, next step, lessons
-python3 skills/closer/scripts/loop.py check         # fails while any line is unproved, a step is open or no verifier pass
-python3 skills/closer/scripts/loop.py close done    # refuses unless check passes; or: close blocked / close stopped
+python3 skills/closer/scripts/loop.py resume        # first thing after any reset
+python3 skills/closer/scripts/loop.py preflight --repeats weekly --verify "npm test" --budget yes --tools yes
+python3 skills/closer/scripts/loop.py budget --rounds 20 --minutes 60 --tokens 200000 --cost 5
+python3 skills/closer/scripts/loop.py tick && loop.py checker-pack
+python3 skills/closer/scripts/loop.py heartbeat     # scheduled re-run: resume from the plan, never init
+python3 skills/closer/scripts/loop.py check && loop.py close done
 ```
 
 Check commands run in the project root (`--cwd`, or `loop.py cwd`), defaulting to the git root
@@ -246,13 +255,14 @@ Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships t
 - **Reload (SessionStart hook, `loop.py session-start`):** after startup, resume or compaction,
   an active `.loop/` is printed straight back into your context (goal, contract, next step,
   lessons), so the task survives compaction word for word.
-- **Done gate (Stop hook, `skills/closer/scripts/done_gate.py`):** when you try to end a turn in a folder with
-  an active `.loop/`, it blocks while any line is unproved, any step is open or no verifier pass
-  has passed, then runs every declared check command (`--check` on a criterion, `check-cmd`) and
-  blocks while any fails, showing you the end of the output. It lets the stop through after three
-  blocks in a row so it can never trap a session, and when there is an open blocker for the
-  person. It only runs check commands for loops created on this machine. When it blocks, fix the
-  work; do not repeat the same reply.
+- **Done gate (Stop hook, `skills/closer/scripts/done_gate.py`):** when you try to end a turn in a
+  folder with an active `.loop/`, it blocks while any line is unproved, any step is open or no
+  independent verifier pass has passed (the maker grading itself is not enough), then runs every
+  declared check command (`--check`, `check-cmd`) and blocks while any fails, showing the end of
+  the output. If a budget is used up, it stops as `stopped: budget` and writes `.loop/handover.md`.
+  It lets the stop through after three blocks in a row so it can never trap a session, and when
+  there is an open blocker for the person. Check commands run only for loops created on this
+  machine. When it blocks, fix the work; do not repeat the same reply.
 - **Guard (PreToolUse hook on Bash, `skills/closer/scripts/guard.py`):** asks the person before one-way doors
   (recursive deletes outside the project, `git reset --hard`, `git clean -f`, force push, any push,
   database resets and drops, publishing, releases, production deploys) and refuses commands that
@@ -267,7 +277,36 @@ Without the Closer plugin, the Stop hook will not fire. Before you claim done, r
 if it lets you through. To turn the hooks on without the plugin, add the same commands to
 `.claude/settings.json`.
 
-## 12. Works with Juggle and Seatbelt
+## 12. Should this be a loop?
+
+Before you recommend a scheduled or unattended loop, run `loop.py preflight`. A loop earns its
+cost only if the task repeats (at least weekly), verification is automated, the token budget can
+absorb the waste, and the agent can run the code and see what breaks. Miss one and preflight
+exits 1: do not schedule it. One-off or judgment-call work (architecture, auth, payments, a
+production deploy) stays a single Closer pass. Good first loops: CI triage, dependency bumps,
+lint-and-fix, flake reproduction, issue-to-PR drafts on a well-tested codebase. Get one manual
+run reliable before you schedule anything.
+
+## 13. Hard stop
+
+Unattended loops need a cap they cannot talk past: `loop.py budget --rounds 20 --minutes 60
+--tokens 200000 --cost 5`, then `tick` each cycle and `spend` if you know usage. `init` accepts
+the same flags. When a cap is hit, the loop closes as `stopped: budget`, writes `.loop/handover.md`
+and the done gate lets the session end. Do not claim done. To continue, raise the budget and
+`resume` or `heartbeat`; do not `init` again.
+
+## 14. Heartbeat: re-run without restarting
+
+A schedule, `/loop`, a cron job, CI or a GitHub Action should wake the same loop. The first
+command is always `loop.py heartbeat --tick`. That prints `STATUS: active|done|blocked|stopped:
+budget|none`, reloads `.loop/plan.md`, and will not invent a new loop. Recipes (including `/goal`
+and a GitHub Action template) are in `skills/closer/references/heartbeat.md`. Parallel loops each
+need their own git worktree and `.loop/`. Pair `/goal` with the independent checker. The guard
+asks before merge, deploy or dependency bumps; unattended runs should set `CLOSER_GUARD_MODE=deny`.
+Read the diffs before you merge. Keep loops off architecture. Add security checks as `check-cmd`.
+Do not auto-install community skills you have not read.
+
+## 15. Works with Juggle and Seatbelt
 
 - **Juggle** (layered messages): when the person sends more while you work, fold each message
   into the goal and contract; newest wins; never let a new message silently replace the task.
@@ -277,7 +316,7 @@ if it lets you through. To turn the hooks on without the plugin, add the same co
 ## Before you stop: seven checks
 
 1. Is every Done means line proved with evidence from this session, or listed as not done?
-2. Did a separate verifier pass try to break it, and did it pass?
+2. Did an independent checker (subagent, other model, or passing check commands) try to break it, and did it pass? Did you stay inside the budget?
 3. Did you claim anything you did not see (passed, sent, live, fixed, works everywhere)? Remove it.
 4. Did you change a test, a check or the data to get a pass? Undo it or explain it.
 5. Is anything irreversible waiting? Ask once, with the exact action.

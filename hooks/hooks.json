@@ -1,5 +1,5 @@
 {
-  "description": "Closer hard gates. Stop: the done gate blocks 'done' while an active .loop/ contract has unproved lines, no verifier pass or a failing check command (cap: 3 blocks in a row; inert without .loop/). SessionStart: re-loads an active .loop/ after startup, resume or compaction. PreToolUse (Bash): the guard asks before one-way doors and denies machine-wrecking commands.",
+  "description": "Closer hard gates. Stop: the done gate blocks 'done' while an active .loop/ contract has unproved lines, no independent verifier pass or a failing check command; if a round, time, token or cost budget is used up it stops cleanly as 'stopped: budget' and writes a handover (cap: 3 blocks in a row; inert without .loop/). SessionStart: re-loads an active .loop/ after startup, resume or compaction. PreToolUse (Bash): the guard asks before one-way doors and denies machine-wrecking commands.",
   "hooks": {
     "Stop": [
       {

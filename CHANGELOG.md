@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.0 - unreleased (branch v1.2)
+
+- Preflight: `loop.py preflight` runs the 4-condition test (task repeats, verification is
+  automated, budget can absorb the waste, the agent can run the code) before you schedule a loop.
+- Hard stop: caps on rounds, wall-clock minutes, tokens and cost, enforced in `loop.py` and the
+  Stop hook. Used-up budgets close the loop as `stopped: budget` and write `.loop/handover.md`.
+- Independent checker: `loop.py checker-pack` hands a separate subagent or model only the goal,
+  contract, evidence and diff, not the maker's reasoning. `review pass` without `--via
+  subagent|model|script` is the maker grading itself and is not enough to close. Offline fallback:
+  declared check commands, recorded with `--via script`.
+- Heartbeat: `loop.py heartbeat` resumes from `.loop/plan.md` for `/loop`, `/goal`, cron, CI and
+  a GitHub Action template. It will not start a new loop.
+- The done gate and `loop.py check` now run declared check commands and require an independent
+  verifier.
+
 ## 1.1.0 - 26 Nov 2026
 
 - Guard now treats every `git push` form as a one-way door, including `git -C <path> push`,

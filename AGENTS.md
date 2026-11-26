@@ -19,7 +19,12 @@ verify, recover, done, report.
 - When something goes sideways, re-plan instead of pushing.
 - For three or more steps, keep `.loop/plan.md` with `skills/closer/scripts/loop.py` (goal, done
   means, steps, evidence, attempts, assumptions, blockers). After any reset, run `loop.py resume`
-  first and carry on from the next step; do not start over.
+  first and carry on from the next step; do not start over. A scheduled re-run starts with
+  `loop.py heartbeat`, never `init`.
+- Before recommending a scheduled loop, run `loop.py preflight` (the task must repeat, have an
+  automated check, have a budget that can absorb the waste, and let the agent run the code).
+- Set a hard stop (`loop.py budget --rounds ... --minutes ... --tokens ... --cost ...`) for
+  unattended runs. If it fires, the outcome is `stopped: budget` with a handover; do not claim done.
 - Without the Closer plugin, the Stop hook will not fire. Before you claim done, run
   `python3 skills/closer/scripts/done_gate.py` yourself and only continue if it lets you through.
 - Make a local git commit at each verified step. Never push without asking.
@@ -47,8 +52,10 @@ verify, recover, done, report.
 - If a tool suggests a destructive fix, do not take it. Explain the risk and take the safe route.
 
 ## Verify with fresh eyes, then finish
-- Before done, run a verifier pass: a fresh subagent (or a cold re-read) tries to break each contract
-  line against the actual result. Skip style. Fix what it finds.
+- The maker cannot grade itself. Before done, run `loop.py checker-pack` and hand that file only to
+  a fresh subagent or a different model (`review pass --via subagent|model`). Offline, declared
+  check commands are the checker (`review pass --via script` after they pass). A self-graded
+  `review pass` is not enough. This is the verifier pass. Skip style. Fix what it finds.
 - Run the full check once more, clean up, and save any lesson (`loop.py lesson "..."`).
 - Never wrap up early because the context is long: update the progress file and continue.
 - Never end with "shall I carry on?" when the next step is clear.

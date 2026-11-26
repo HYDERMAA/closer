@@ -13,8 +13,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 from svgkit import Doc  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "readme")
-VERSION = "1.0.0"
-TOTAL = 4
+VERSION = "1.2.0"
+TOTAL = 5
 
 BG, BG2 = "#0e3a7a", "#0a2c5f"
 INK = "#eef5ff"      # main line work and titles
@@ -192,7 +192,7 @@ class Sheet:
         self.t(x + 262, y + 15, "DWG NO.", 9.5, FAINT, 500, track=0.1)
         self.t(x + 262, y + 33, self.no, 15, CY, 700)
         self.t(x + 12, y + 59, "TITLE  " + self.title.upper(), 12.5, DIM, 600)
-        for i, (k, v) in enumerate((("SCALE", scale), ("SHEET", f"{sheet} OF {TOTAL}"), ("REV", VERSION), ("DRAWN", "M. HYDER"))):
+        for i, (k, v) in enumerate((("SCALE", scale), ("SHEET", f"{sheet} OF {TOTAL}"), ("REV", VERSION), ("DRAWN", "HYDER"))):
             self.t(x + 10 + i * 102, y + 79, k, 9, FAINT, 500, track=0.1)
             self.t(x + 10 + i * 102, y + 92, v, 11.5, INK, 600)
         return x, y
@@ -414,7 +414,76 @@ def bp_gates():
     return s.d
 
 
-ALL = dict(loop=bp_loop, recover=bp_recover, memory=bp_memory, gates=bp_gates)
+
+def bp_v12():
+    H = 1320
+    s = Sheet(H, "BP-05", "The 1.2 loop",
+              "Preflight, heartbeat, hard stop, independent checker. Source: SKILL.md sections 12 to 14.",
+              "Blueprint 5, the Closer 1.2 loop. First the 4-condition preflight: if the task is a one-off, has no automated check, has no budget, or the agent cannot run the code, do not schedule a loop. A scheduled wake runs loop.py heartbeat and resumes from .loop/plan.md; it never starts over. Each work round is ticked against a round, time, token or cost cap. When a cap is hit the loop stops as stopped: budget and writes a handover. Before done, an independent checker sees only the goal, the contract, the evidence and the diff, not the maker's reasoning; declared check commands are the offline fallback. The done gate runs those checks and blocks a self-graded review.")
+    L, Rw = 60, 580
+    s.box(L, 160, 980, 120, "1  SHOULD THIS BE A LOOP?",
+          ["loop.py preflight: the task repeats, verification is automated,",
+           "the budget can absorb the waste, and the agent can run the code.",
+           "Miss one: do not schedule it. A one-off stays a single supervised pass."],
+          n=1, size=13)
+    s.box(L, 330, 440, 90, "FAIL: DO NOT SCHEDULE",
+          ["architecture, auth, payments, or any",
+           "task where done is a feeling"],
+          col=R, size=13)
+    s.line([(L + 180, 280), (L + 180, 330)], col=R)
+    s.label(L + 180, 308, "no", col=R)
+    s.line([(800, 280), (800, 330)], col=G)
+    s.label(800, 308, "yes", col=G)
+    s.box(Rw, 330, 460, 90, "GET ONE MANUAL RUN RELIABLE",
+          ["then schedule it; never skip this step"],
+          col=G, size=13)
+
+    s.box(L, 470, 460, 140, "2  HEARTBEAT",
+          ["cron, CI, /loop or /goal wakes it",
+           "loop.py heartbeat --tick",
+           "resumes .loop/plan.md; never init"], n=2, size=13)
+    s.box(Rw, 470, 460, 140, "3  ACT, VERIFY, RECORD",
+          ["re-anchor, smallest change, evidence",
+           "loop.py tick counts the round",
+           "spend tokens or cost if you know them"], n=3, size=13)
+    s.line([(800, 420), (800, 445), (L + 230, 445), (L + 230, 470)], col=G)
+    s.line([(L + 230, 610), (L + 230, 640), (Rw + 230, 640), (Rw + 230, 610)], col=CY, start=True)
+
+    s.diamond(520, 740, 360, 120, ["BUDGET USED UP?", "rounds, minutes, tokens, cost"])
+    s.line([(520, 640), (520, 680)], col=CY)
+
+    s.box(L, 850, 440, 130, "STOPPED: BUDGET",
+          ["write .loop/handover.md",
+           "what is proved, what is left, next",
+           "do not claim done; do not init"], n=4, col=A, size=13)
+    s.line([(370, 740), (L + 220, 740), (L + 220, 850)], col=A)
+    s.label(L + 150, 800, "yes", col=A)
+
+    s.box(Rw, 850, 460, 150, "4  INDEPENDENT CHECKER",
+          ["loop.py checker-pack: goal, contract,",
+           "evidence and diff only; no reasoning",
+           "subagent or other model, or --via script",
+           "after declared checks pass"], n=5, col=CY, size=13)
+    s.line([(670, 740), (Rw + 230, 740), (Rw + 230, 850)], col=G)
+    s.label(Rw + 350, 800, "no, still inside the cap", col=G)
+
+    s.box(L, 1040, 980, 110, "5  DONE GATE",
+          ["Stop hook runs done_gate.py: unproved lines, open steps, a self-graded review,",
+           "or a failing check command all send the agent back. Checks pass and the checker",
+           "is independent: the stop is allowed. A used-up budget is a clean stop, not a trap."],
+          n=6, size=13)
+    s.line([(Rw + 230, 1000), (Rw + 230, 1040)], col=CY)
+
+    s.notes(60, 1170, 520, [
+        "Recipes: skills/closer/references/heartbeat.md and templates/closer-heartbeat.yml.",
+        "Parallel loops: one git worktree, one .loop/, one budget. Unattended: CLOSER_GUARD_MODE=deny.",
+        "The maker typing review pass is not enough. Offline: check-cmd, then review pass --via script.",
+    ], head="NOTES")
+    s.title_block(5)
+    return s.d
+
+
+ALL = dict(loop=bp_loop, recover=bp_recover, memory=bp_memory, gates=bp_gates, v12=bp_v12)
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

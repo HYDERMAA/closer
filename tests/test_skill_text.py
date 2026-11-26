@@ -38,6 +38,10 @@ SKILL_MUST = {
     "progress file": ["scripts/loop.py", ".loop/plan.md", "loop.py check", "close done"],
     "hard gates": ["stop hook", "done_gate.py", "guard.py", "never trap a session", "--check", "closer_guard_mode=deny"],
     "family": ["juggle", "seatbelt"],
+    "preflight": ["should this be a loop", "loop.py preflight"],
+    "hard stop": ["stopped: budget", "handover.md"],
+    "independent checker": ["checker-pack", "maker cannot grade itself", "--via script"],
+    "heartbeat": ["loop.py heartbeat", "never init"],
 }
 AGENTS_MUST = ["done means", "nothing is done without evidence", "fix the work, never the check",
                "same error twice", "three failed rounds", "one-way doors", "verifier pass", "loop.py resume",
@@ -134,7 +138,7 @@ class SkillText(unittest.TestCase):
             with zipfile.ZipFile(os.path.join(ROOT, "dist", "closer.zip")) as z:
                 z.extractall(tmp)
             base = os.path.join(tmp, "closer")
-            for must in ("SKILL.md", "LICENSE.txt", "scripts/loop.py", "scripts/done_gate.py", "scripts/guard.py", "references/examples.md", "agents/openai.yaml"):
+            for must in ("SKILL.md", "LICENSE.txt", "scripts/loop.py", "scripts/done_gate.py", "scripts/guard.py", "references/examples.md", "references/heartbeat.md", "templates/closer-heartbeat.yml", "agents/openai.yaml"):
                 self.assertTrue(os.path.exists(os.path.join(base, must)), must)
             for dirpath, _, files in os.walk(base):
                 for f in files:
