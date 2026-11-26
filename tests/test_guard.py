@@ -67,6 +67,37 @@ class Guard(unittest.TestCase):
         self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertIn("report", out["hookSpecificOutput"]["permissionDecisionReason"])
 
+    def test_git_push_forms_all_ask(self):
+        """Every common git push spelling is a one-way door, including -C, --git-dir, -c, env, chains and sh -c."""
+        for cmd in (
+            "git push origin main",
+            "git -C /workspace/apps/layer-skill push -u origin v1.1",
+            "git --git-dir=/tmp/x.git push origin main",
+            "git --git-dir /tmp/x.git push origin main",
+            "git --git-dir=/tmp/x.git --work-tree=/tmp/wt push",
+            "git -c http.proxy=off push origin main",
+            "git -C /tmp -c advice.detachedHead=false push origin main",
+            "FOO=1 git -C /tmp push",
+            "GIT_DIR=/tmp/x.git git push origin main",
+            "ls && git -C /tmp push origin main",
+            "git -C /tmp push origin main; echo done",
+            "true | git -C /tmp push",
+            "bash -c 'git -C /tmp push origin main'",
+            'sh -c "git --git-dir=/tmp/x.git push"',
+            "sudo git -C /tmp push --force",
+            "/usr/bin/git -C /tmp push origin main",
+        ):
+            self.assertEqual(verdict(cmd), "ask", cmd)
+        for cmd in (
+            "git -C /tmp push --dry-run",
+            "git --git-dir=/tmp/x.git push --dry-run origin main",
+            "git -C /tmp status",
+            "git --git-dir=/tmp/x.git log",
+            "git commit -m 'wip'",
+        ):
+            self.assertEqual(verdict(cmd), "ok", cmd)
+        self.assertEqual(verdict("gh release create v1.1.0"), "ask")
+
     def test_script_end_to_end(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith("CLOSER_")}
         payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "rm -rf ~"}, "cwd": PROJ})

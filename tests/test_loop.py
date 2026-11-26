@@ -329,6 +329,59 @@ class LoopScript(unittest.TestCase):
         self.run_loop("review", "pass", "fresh subagent checked the page renders")
         self.assertEqual(self.run_loop("gate", stdin="{}").returncode, 0)
 
+    def test_checks_run_in_project_root_not_loop_parent(self):
+        """Checks run in the project root (--cwd / git root / start dir), not the parent of the loop folder."""
+        proj = os.path.join(self.tmp, "proj")
+        other = os.path.join(self.tmp, "other")
+        os.makedirs(proj)
+        os.makedirs(other)
+        open(os.path.join(proj, "sentinel.txt"), "w").write("here")
+        loopdir = os.path.join(other, ".loop")
+        env = dict(self.base_env, CLOSER_DIR=loopdir)
+        env.pop("CLOSER_CWD", None)
+        r = subprocess.run([sys.executable, SCRIPT, "--cwd", proj, "init", "Goal"],
+                           cwd=other, env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        st = json.load(open(os.path.join(loopdir, "loop.json")))
+        self.assertEqual(os.path.realpath(st["cwd"]), os.path.realpath(proj))
+        self.assertIn("Check commands run in:", open(os.path.join(loopdir, "plan.md")).read())
+        outp = os.path.join(self.tmp, "cwd-seen.txt")
+        checker = os.path.join(proj, "check_cwd.py")
+        with open(checker, "w", encoding="utf-8") as fh:
+            fh.write("import os, sys\n"
+                     "open(sys.argv[1], 'w').write(os.getcwd())\n"
+                     "sys.exit(0 if os.path.exists('sentinel.txt') else 1)\n")
+        cmd = f"{sys.executable} {checker} {outp}"
+        r = subprocess.run([sys.executable, SCRIPT, "criterion", "Tests pass", "--proof", "suite green",
+                            "--check", cmd], cwd=other, env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = subprocess.run([sys.executable, SCRIPT, "prove", "C1", "ran the suite, it printed ok"],
+                           cwd=other, env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = subprocess.run([sys.executable, SCRIPT, "review", "pass", "fresh eyes re-ran and read the output"],
+                           cwd=other, env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = subprocess.run([sys.executable, SCRIPT, "run-checks"], cwd=other, env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(os.path.realpath(open(outp).read()), os.path.realpath(proj))
+        # default: git root of the directory where the loop was started, even if .loop lives elsewhere
+        repo = os.path.join(self.tmp, "repo")
+        os.makedirs(repo)
+        subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+        loopdir2 = os.path.join(self.tmp, "loops2", ".loop")
+        env2 = dict(self.base_env, CLOSER_DIR=loopdir2)
+        env2.pop("CLOSER_CWD", None)
+        r = subprocess.run([sys.executable, SCRIPT, "init", "Goal2"], cwd=repo, env=env2,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        st2 = json.load(open(os.path.join(loopdir2, "loop.json")))
+        self.assertEqual(os.path.realpath(st2["cwd"]), os.path.realpath(repo))
+        # loop.py cwd can retarget the project root
+        r = subprocess.run([sys.executable, SCRIPT, "cwd", proj], cwd=other, env=env,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(os.path.realpath(proj), r.stdout)
+
     def test_gate_uses_cwd_from_hook_input(self):
         proj = os.path.join(self.tmp, "proj")
         os.makedirs(proj)

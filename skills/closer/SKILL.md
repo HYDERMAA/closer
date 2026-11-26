@@ -4,7 +4,7 @@ description: Gets a task done start to finish. Writes what done means, plans, wo
 license: MIT (see LICENSE.txt)
 metadata:
   author: Mohammed Hyder
-  version: "1.0.0"
+  version: "1.1.0"
   homepage: https://github.com/HYDERMAA/closer
 ---
 
@@ -209,28 +209,31 @@ one-way door), never with a running commentary.
 ## 10. Progress file (coding agents)
 
 For any task with three or more steps, keep the contract in a file so it survives context
-resets, compaction and new sessions. `scripts/loop.py` writes `.loop/plan.md` (goal, done means,
+resets, compaction and new sessions. `skills/closer/scripts/loop.py` writes `.loop/plan.md` (goal, done means,
 steps, evidence, attempts, assumptions, blockers, later):
 
 ```bash
-python3 scripts/loop.py init "Add a price filter to the shop page" -c "Filter shows only matching products, kept on reload" -p "filter, reload, screenshot"
-python3 scripts/loop.py criterion "Works at phone width" --proof "375px screenshot"
-python3 scripts/loop.py criterion "Tests pass" --proof "full suite green" --check "npm test"
-python3 scripts/loop.py check-cmd "npm run build"   # project-wide check the done gate must see pass
-python3 scripts/loop.py step "Find where products are listed"
-python3 scripts/loop.py start S1
-python3 scripts/loop.py done S1 --evidence "products render in shop/list.js lines 10-60"
-python3 scripts/loop.py fail S2 "TypeError: price is undefined (filter.js:14)" --next "prices are strings in the feed; parse first"
-python3 scripts/loop.py prove C1 "set max 20: 7 of 19 products shown, reload keeps it (screenshot)"
-python3 scripts/loop.py note assumption "Price bands use the shop's existing currency format"
-python3 scripts/loop.py note blocker "Need the store API token to test live prices"
-python3 scripts/loop.py note later "Product images are very large; separate task"
-python3 scripts/loop.py review pass "fresh subagent tried to break C1 and C2; both hold"
-python3 scripts/loop.py lesson "Tests here need the dev server running first (npm run dev)"
-python3 scripts/loop.py resume        # first thing after any reset: state, next step, lessons
-python3 scripts/loop.py check         # fails while any line is unproved, a step is open or no verifier pass
-python3 scripts/loop.py close done    # refuses unless check passes; or: close blocked / close stopped
+python3 skills/closer/scripts/loop.py init "Add a price filter to the shop page" -c "Filter shows only matching products, kept on reload" -p "filter, reload, screenshot"
+python3 skills/closer/scripts/loop.py criterion "Works at phone width" --proof "375px screenshot"
+python3 skills/closer/scripts/loop.py criterion "Tests pass" --proof "full suite green" --check "npm test"
+python3 skills/closer/scripts/loop.py check-cmd "npm run build"   # project-wide check the done gate must see pass
+python3 skills/closer/scripts/loop.py step "Find where products are listed"
+python3 skills/closer/scripts/loop.py start S1
+python3 skills/closer/scripts/loop.py done S1 --evidence "products render in shop/list.js lines 10-60"
+python3 skills/closer/scripts/loop.py fail S2 "TypeError: price is undefined (filter.js:14)" --next "prices are strings in the feed; parse first"
+python3 skills/closer/scripts/loop.py prove C1 "set max 20: 7 of 19 products shown, reload keeps it (screenshot)"
+python3 skills/closer/scripts/loop.py note assumption "Price bands use the shop's existing currency format"
+python3 skills/closer/scripts/loop.py note blocker "Need the store API token to test live prices"
+python3 skills/closer/scripts/loop.py note later "Product images are very large; separate task"
+python3 skills/closer/scripts/loop.py review pass "fresh subagent tried to break C1 and C2; both hold"
+python3 skills/closer/scripts/loop.py lesson "Tests here need the dev server running first (npm run dev)"
+python3 skills/closer/scripts/loop.py resume        # first thing after any reset: state, next step, lessons
+python3 skills/closer/scripts/loop.py check         # fails while any line is unproved, a step is open or no verifier pass
+python3 skills/closer/scripts/loop.py close done    # refuses unless check passes; or: close blocked / close stopped
 ```
+
+Check commands run in the project root (`--cwd`, or `loop.py cwd`), defaulting to the git root
+of the working directory or where the loop was started, not the parent of the `.loop/` folder.
 
 `fail` counts attempts per step, warns when the same error repeats and stops you at three.
 `.loop/lessons.md` is kept across tasks, so lessons compound. If you cannot run scripts, keep the
@@ -243,14 +246,14 @@ Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships t
 - **Reload (SessionStart hook, `loop.py session-start`):** after startup, resume or compaction,
   an active `.loop/` is printed straight back into your context (goal, contract, next step,
   lessons), so the task survives compaction word for word.
-- **Done gate (Stop hook, `scripts/done_gate.py`):** when you try to end a turn in a folder with
+- **Done gate (Stop hook, `skills/closer/scripts/done_gate.py`):** when you try to end a turn in a folder with
   an active `.loop/`, it blocks while any line is unproved, any step is open or no verifier pass
   has passed, then runs every declared check command (`--check` on a criterion, `check-cmd`) and
   blocks while any fails, showing you the end of the output. It lets the stop through after three
   blocks in a row so it can never trap a session, and when there is an open blocker for the
   person. It only runs check commands for loops created on this machine. When it blocks, fix the
   work; do not repeat the same reply.
-- **Guard (PreToolUse hook on Bash, `scripts/guard.py`):** asks the person before one-way doors
+- **Guard (PreToolUse hook on Bash, `skills/closer/scripts/guard.py`):** asks the person before one-way doors
   (recursive deletes outside the project, `git reset --hard`, `git clean -f`, force push, any push,
   database resets and drops, publishing, releases, production deploys) and refuses commands that
   wreck a machine (`rm -rf` on `/`, `~` or `$HOME`, `mkfs`, `dd` onto a disk). Normal work is
@@ -259,7 +262,10 @@ Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships t
   waiting on a prompt nobody will answer. Skip that step, carry on with the rest, and list it under
   Needs you. `CLOSER_GATE=off` or `CLOSER_GUARD=off` turns a gate off for a session.
 
-To use the gates without the plugin, add the same commands to `.claude/settings.json` hooks.
+Without the Closer plugin, the Stop hook will not fire. Before you claim done, run
+`python3 skills/closer/scripts/done_gate.py` yourself (or `loop.py check`) and only continue
+if it lets you through. To turn the hooks on without the plugin, add the same commands to
+`.claude/settings.json`.
 
 ## 12. Works with Juggle and Seatbelt
 

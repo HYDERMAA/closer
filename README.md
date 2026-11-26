@@ -162,7 +162,9 @@ python3 skills/closer/scripts/loop.py init "Shop page loads fast on phones" \
 python3 skills/closer/scripts/guard.py --check "git push --force"   # ask: force push
 ```
 
-Running unattended overnight? `export CLOSER_GUARD_MODE=deny` turns every "ask" into a firm no, so nothing sits waiting on a prompt. `CLOSER_GATE=off` or `CLOSER_GUARD=off` turns a hook off. Check commands only run for loops started on your own computer, so a downloaded project cannot use `.loop/` to run anything.
+Running unattended overnight? `export CLOSER_GUARD_MODE=deny` turns every "ask" into a firm no, so nothing sits waiting on a prompt. `CLOSER_GATE=off` or `CLOSER_GUARD=off` turns a hook off. Check commands only run for loops started on your own computer, so a downloaded project cannot use `.loop/` to run anything. They run in the project root (`--cwd`, or `loop.py cwd`), not the folder that happens to hold `.loop/`.
+
+Without the Closer plugin the Stop hook will not fire. Before you claim done, run `python3 skills/closer/scripts/done_gate.py` yourself (or `loop.py check`) and only continue if it lets you through.
 
 <br>
 
@@ -270,6 +272,15 @@ No. It blocks at most three times in a row (change it with `CLOSER_GATE_MAX`), t
 </details>
 
 <details>
+<summary><b>I am not using the Claude Code plugin. How does the done gate work?</b></summary>
+
+<br>
+
+The Stop hook only runs if the plugin (or the same commands in `.claude/settings.json`) is installed. Without it, run `python3 skills/closer/scripts/done_gate.py` yourself before you claim done. If it says the task is not finished, keep working; do not call it done.
+
+</details>
+
+<details>
 <summary><b>Why does it ask before every git push?</b></summary>
 
 <br>
@@ -302,4 +313,4 @@ No. The skill is text and the scripts write local files in `.loop/`. No accounts
   <img src="assets/readme/footer.svg" alt="Closer. Free and open source under the MIT licence. Made by Mohammed Hyder. Part of a family with Seatbelt and Juggle." width="100%">
 </p>
 
-<p align="center"><a href="#top">Back to top</a> &nbsp;·&nbsp; <a href="LICENSE">MIT licence</a> &nbsp;·&nbsp; <a href="evals/real/README.md">How it is tested</a></p>
+<p align="center"><a href="#top">Back to top</a> &nbsp;·&nbsp; <a href="LICENSE">MIT licence</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp; <a href="evals/real/README.md">How it is tested</a></p>

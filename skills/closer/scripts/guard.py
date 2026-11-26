@@ -67,6 +67,37 @@ TEXT_ONLY = {"grep", "rg", "ag", "ack", "echo", "printf", "cat", "less", "more",
 SQL_WHY = {"drops a database table or schema", "wipes a table", "deletes every row (no WHERE)"}
 
 
+# Git global options that take a following argument. Long forms also appear as --opt=value.
+GIT_OPT_WITH_ARG = {
+    "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix",
+    "--config-env", "--attr-source", "--shallow-file", "--hooks-path", "--exec-path",
+}
+
+
+def git_words(words):
+    """Strip git global options so 'git -C /repo push' is seen as 'git push'."""
+    if not words or os.path.basename(words[0]) != "git":
+        return words
+    i = 1
+    n = len(words)
+    while i < n:
+        w = words[i]
+        if w == "--":
+            i += 1
+            break
+        if w.startswith("--") and "=" in w:
+            i += 1
+            continue
+        if w in GIT_OPT_WITH_ARG:
+            i += 2
+            continue
+        if w.startswith("-"):
+            i += 1
+            continue
+        break
+    return ["git", *words[i:]]
+
+
 def segments(command):
     """Split a shell line into simple commands, dropping sudo, env assignments and wrappers."""
     out = []
@@ -129,7 +160,7 @@ def classify(command, cwd=None):
         if os.path.basename(words[0]) in ("rm", "rmdir") or words[0] in ("trash", "shred"):
             hit = check_rm(words if words[0] != "shred" else ["rm", "-r"] + words[1:], cwd)
         if not hit:
-            line = " ".join(words)
+            line = " ".join(git_words(words))
             for d, rx, why in COMPILED:
                 if why in SQL_WHY and os.path.basename(words[0]) in TEXT_ONLY:
                     continue

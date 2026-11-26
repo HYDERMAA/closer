@@ -48,6 +48,41 @@ def loop_dir(arg=None):
     return arg or os.environ.get("CLOSER_DIR") or os.path.join(os.getcwd(), ".loop")
 
 
+def git_root(start):
+    """Return the git top-level of start, or None."""
+    import subprocess
+    start = os.path.realpath(start)
+    try:
+        p = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=start,
+                           capture_output=True, text=True, timeout=5)
+        if p.returncode == 0 and p.stdout.strip():
+            return os.path.realpath(p.stdout.strip())
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return None
+
+
+def resolve_project(explicit=None, st=None, start=None):
+    """Project root for check commands: --cwd, then the stored plan path, then git root, then start dir.
+
+    Never defaults to the parent of the loop folder just because the progress file lives there.
+    """
+    if explicit:
+        return os.path.realpath(os.path.abspath(explicit))
+    env = os.environ.get("CLOSER_CWD")
+    if env:
+        return os.path.realpath(os.path.abspath(env))
+    if st and st.get("cwd"):
+        return os.path.realpath(st["cwd"])
+    start = start or os.getcwd()
+    return git_root(start) or os.path.realpath(start)
+
+
+def check_cwd(st, a=None):
+    explicit = getattr(a, "cwd", None) if a is not None else None
+    return resolve_project(explicit=explicit, st=st)
+
+
 def _paths(d):
     return os.path.join(d, "loop.json"), os.path.join(d, "plan.md")
 
@@ -67,7 +102,7 @@ def _norm(s):
 def render(st):
     out = [f"# Goal: {st['goal']}", "",
            f"Status: **{st['status']}**  |  started {st['started']}  |  updated {st['updated']}", "",
-           "This file is written by `scripts/loop.py` (Closer). Re-read it after any reset.", "",
+           "This file is written by `skills/closer/scripts/loop.py` (Closer). Re-read it after any reset.", "",
            "## Done means", ""]
     if not st["criteria"]:
         out.append("- (no criteria yet: add them before starting work)")
@@ -79,6 +114,8 @@ def render(st):
         if c["proved"]:
             line += f"\n  - evidence: {c['evidence']}"
         out.append(line)
+    if st.get("cwd"):
+        out += ["", f"Check commands run in: `{st['cwd']}`"]
     if st.get("checks"):
         out += ["", "Project checks the done gate runs: " + ", ".join(f"`{x}`" for x in st["checks"])]
     out += ["", "## Steps", ""]
@@ -170,7 +207,8 @@ def cmd_init(a):
             n += 1
         os.replace(_paths(d)[0], os.path.join(d, f"loop-{n}.json"))
     st = {"goal": _norm(a.goal), "status": "active", "started": now(), "updated": now(),
-          "criteria": [], "steps": [], "notes": [], "reviews": [], "checks": [], "gate_blocks": 0, "summary": ""}
+          "criteria": [], "steps": [], "notes": [], "reviews": [], "checks": [], "gate_blocks": 0, "summary": "",
+          "cwd": resolve_project(explicit=getattr(a, "cwd", None))}
     proofs = a.proof or []
     for i, c in enumerate(a.criterion or []):
         st["criteria"].append({"id": f"C{i + 1}", "text": _norm(c), "proof": _norm(proofs[i]) if i < len(proofs) else "",
@@ -253,7 +291,7 @@ def run_checks(st, cwd):
 def cmd_run_checks(a):
     d = loop_dir(a.dir)
     st = need(d)
-    res = run_checks(st, os.path.dirname(os.path.realpath(d)))
+    res = run_checks(st, check_cwd(st, a))
     if not res:
         print("No check commands declared. Add one with --check on a criterion, or loop.py check-cmd \"...\".")
         return 0
@@ -264,6 +302,16 @@ def cmd_run_checks(a):
             bad += 1
             print("  " + tail.replace("\n", "\n  "))
     return 1 if bad else 0
+
+
+def cmd_cwd(a):
+    """Set or print the project root used to run check commands."""
+    d = loop_dir(a.dir)
+    st = need(d)
+    if a.path:
+        st["cwd"] = resolve_project(explicit=a.path)
+        save(d, st)
+    print(f"Check commands run in: {check_cwd(st)}")
 
 
 def cmd_step(a):
@@ -534,7 +582,7 @@ def cmd_gate(a):
     failed = []
     if not problems and all_checks(st):
         if trusted(d):
-            failed = [r for r in run_checks(st, os.path.dirname(os.path.realpath(d))) if not r[2]]
+            failed = [r for r in run_checks(st, check_cwd(st, a)) if not r[2]]
         else:
             problems.append("- check commands were not run: this .loop/ was not created on this machine "
                             "(run loop.py init or criterion here to trust it)")
@@ -561,12 +609,14 @@ def cmd_gate(a):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Closer progress file")
     ap.add_argument("--dir", help="folder for the progress file (default ./.loop)")
+    ap.add_argument("--cwd", help="project root for check commands (default: git root, or where the loop started)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("init"); p.add_argument("goal"); p.add_argument("-c", "--criterion", action="append")
     p.add_argument("-p", "--proof", action="append"); p.add_argument("--force", action="store_true"); p.set_defaults(f=cmd_init)
     p = sub.add_parser("criterion"); p.add_argument("text"); p.add_argument("--proof")
     p.add_argument("--check", help="a command that must exit 0, run by the done gate"); p.set_defaults(f=cmd_criterion)
     p = sub.add_parser("check-cmd"); p.add_argument("command"); p.set_defaults(f=cmd_check_cmd)
+    p = sub.add_parser("cwd"); p.add_argument("path", nargs="?"); p.set_defaults(f=cmd_cwd)
     p = sub.add_parser("step"); p.add_argument("text"); p.set_defaults(f=cmd_step)
     p = sub.add_parser("start"); p.add_argument("id"); p.set_defaults(f=cmd_start)
     p = sub.add_parser("done"); p.add_argument("id"); p.add_argument("--evidence"); p.set_defaults(f=cmd_done)

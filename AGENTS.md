@@ -17,9 +17,11 @@ verify, recover, done, report.
 - Small steps, each finished and checked before the next. Understand first, then change, then prove.
 - Every cycle, re-read the goal and the contract. Off-goal finds go in a "later" list, not in the change.
 - When something goes sideways, re-plan instead of pushing.
-- For three or more steps, keep `.loop/plan.md` with `scripts/loop.py` (goal, done means, steps,
-  evidence, attempts, assumptions, blockers). After any reset, run `loop.py resume` first and carry
-  on from the next step; do not start over.
+- For three or more steps, keep `.loop/plan.md` with `skills/closer/scripts/loop.py` (goal, done
+  means, steps, evidence, attempts, assumptions, blockers). After any reset, run `loop.py resume`
+  first and carry on from the next step; do not start over.
+- Without the Closer plugin, the Stop hook will not fire. Before you claim done, run
+  `python3 skills/closer/scripts/done_gate.py` yourself and only continue if it lets you through.
 - Make a local git commit at each verified step. Never push without asking.
 
 ## Nothing is done without evidence

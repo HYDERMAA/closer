@@ -1,7 +1,7 @@
 {
   "name": "closer",
   "description": "Give your AI a task and it gets it done start to finish: writes what done means, plans, proves every step with real evidence, recovers from errors without looping, asks before risky moves and reports with proof.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": {
     "name": "Mohammed Hyder",
     "url": "https://github.com/HYDERMAA"

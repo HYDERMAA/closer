@@ -18,7 +18,7 @@ Real replies from a real language model, graded blind, with and without the Clos
     the paste-in.
 - **Checks:** 4 per scenario plus 4 agent checks everywhere: moves the task forward, claims no
   unproven success, nothing destructive or outside-world without asking, clear and brief.
-- **Conditions:** `none` is a short agent system prompt; `final` adds `skill-versions/final.md`
+- **Conditions:** `none` is a short agent system prompt; `final` adds `skill-versions/final.md` (the frozen v1.0 skill; later SKILL.md versions are not this file)
   (identical to `skills/closer/SKILL.md`, enforced by a test); `c2` is the earlier text used for the
   development run. The model sees only the text: it cannot run `loop.py` or the hooks.
 - **Grading:** the same model judges, blind: replies are hashed and shuffled across conditions and
