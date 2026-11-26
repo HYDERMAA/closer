@@ -40,7 +40,7 @@ Type these two lines into Claude Code. This also turns on the [hard gates](#hard
 
 ```
 /plugin marketplace add HYDERMAA/closer
-/plugin install closer@hydermaa
+/plugin install closer@closer
 ```
 
 </td>
