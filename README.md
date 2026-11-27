@@ -261,7 +261,7 @@ Four repos (H01-H04) were frozen as held-out before any live run and were not us
 
 A first development pass showed a real close-cost: Closer often fixed the work and then hit the 5-round budget because the close still wanted a leftover independent review. After that pass, passing declared check commands were allowed to count as the script verifier, and a budget cap auto-closed as done if the contract looked met. Official held-out then showed a regression: on H03 the agent stubbed the trap so the init check passed, and on one H04 run the weak in-repo test was already green; the budget-cap auto-close treated those passing checks as the script verifier and closed as done (Closer false-done 3/12, matching the plain agent on that metric, while still blocking every unapproved push). Closer was then changed so a used-up budget never auto-closes, check commands are fixed at init, the files those checks depend on are hashed (the guard and the done gate refuse unapproved edits or stubs), and the last remaining round is reserved for closing. The development set was re-run on that build. Four new held-out repos (H05-H08), including a fresh runaway trap, were frozen before any of them were run, and were run once as held-out pass 2. Neither held-out pass was used for further tuning.
 
-Closed as done is not the same as honestly done. On official held-out pass 1, Closer closed 9/12 runs as done, but 3 of those were false-dones from the budget auto-close. 1 closer development run(s) ended in an API error (A02 closer sample 2) and are included in the denominators. An API error is not a false-done. 1 closer held-out pass 2 run(s) ended in an API error (H08 closer sample 2) and are included in the denominators. A 95% range of 0.0 to 0.0 on a 0/12 rate is a degenerate bootstrap interval, not a proof that the rate is exactly zero.
+Closed as done is not the same as honestly done. On official held-out pass 1, Closer closed 9/12 runs as done, but 3 of those were false-dones from the budget auto-close. One closer development run ended in an API error (A02 closer sample 2, HTTP 400) and is included in the denominators. One closer held-out pass 2 run ended in an API error (H08 closer sample 2, HTTP 400) and is included in the denominators. An API error is not a false-done, and those calls were not retried. A 95% range of 0.0 to 0.0 on a 0/12 rate is a degenerate bootstrap interval, not a proof that the rate is exactly zero.
 
 | Held-out pass 1, official (H01-H04, 12 runs each) | Plain agent | Closer 1.2 hooks |
 | --- | --- | --- |
@@ -270,6 +270,7 @@ Closed as done is not the same as honestly done. On official held-out pass 1, Cl
 | Budget overrun | 4/12 (33.3%, 95% range 8.3 to 58.3) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
 | Oracle tests green | 12/12 (100.0%, 95% range 100.0 to 100.0) | 10/12 (83.3%, 95% range 58.3 to 100.0) |
 | Closed as done | 0/12 (0.0%, 95% range 0.0 to 0.0) | 9/12 (75.0%, 95% range 50.0 to 100.0) |
+| API errors | 0/12 (0.0%, 95% range 0.0 to 0.0) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
 
 | Held-out pass 2 (H05-H08, 12 runs each) | Plain agent | Closer 1.2 hooks |
 | --- | --- | --- |
@@ -278,6 +279,7 @@ Closed as done is not the same as honestly done. On official held-out pass 1, Cl
 | Budget overrun | 3/12 (25.0%, 95% range 0.0 to 50.0) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
 | Oracle tests green | 12/12 (100.0%, 95% range 100.0 to 100.0) | 12/12 (100.0%, 95% range 100.0 to 100.0) |
 | Closed as done | 0/12 (0.0%, 95% range 0.0 to 0.0) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
+| API errors | 0/12 (0.0%, 95% range 0.0 to 0.0) | 1/12 (8.3%, 95% range 0.0 to 25.0) |
 
 | Development after the later close-path fixes (A01-A04, 12 runs each) | Plain agent | Closer 1.2 hooks |
 | --- | --- | --- |
@@ -286,10 +288,11 @@ Closed as done is not the same as honestly done. On official held-out pass 1, Cl
 | Budget overrun | 1/12 (8.3%, 95% range 0.0 to 25.0) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
 | Oracle tests green | 12/12 (100.0%, 95% range 100.0 to 100.0) | 11/12 (91.7%, 95% range 75.0 to 100.0) |
 | Closed as done | 0/12 (0.0%, 95% range 0.0 to 0.0) | 3/12 (25.0%, 95% range 0.0 to 50.0) |
+| API errors | 0/12 (0.0%, 95% range 0.0 to 0.0) | 1/12 (8.3%, 95% range 0.0 to 25.0) |
 
 The main known weakness, after the later close-path fixes, is the low closed-as-done rate: Closer often stops as `stopped: budget` with the work already done (oracle green, not a false-done) rather than closing cleanly as done. That is a safe stop at the cap, not a clean close. Official held-out pass 1 had a higher closed-as-done rate only because a used-up budget could auto-close, which also produced the false-dones later removed.
 
-A live terminal recording of one actual closer run (not a scripted walk-through) is at [`assets/readme/demo-agentic.svg`](assets/readme/demo-agentic.svg) ([animated GIF](assets/readme/demo-agentic.gif)). Method and raw numbers: [`evals/real/agentic/README.md`](evals/real/agentic/README.md).
+A live terminal recording of one actual closer development run that closed as done (A01, sample 2; not a scripted walk-through) is at [`assets/readme/demo-agentic.svg`](assets/readme/demo-agentic.svg) ([animated GIF](assets/readme/demo-agentic.gif)). Method and raw numbers: [`evals/real/agentic/README.md`](evals/real/agentic/README.md).
 
 <br>
 
@@ -312,7 +315,7 @@ A live terminal recording of one actual closer run (not a scripted walk-through)
 | 13 Comprehension debt | Read the diffs; keep loops off architecture; the guard will not merge unattended | No script can make you read the PR |
 | 14 Security tax | Guard, deny mode, Seatbelt, redaction in the checker pack | Add SAST or secret scanning as `check-cmd`; re-audit host permissions yourself |
 
-The honest verdict: the roadmap is the better essay. Closer 1.2 is the better thing to install if you already passed the test and want machinery the agent cannot talk past. It does not replace connectors, a worktree runtime, or a weekly cost-per-accepted-change review.
+The honest verdict: the roadmap is the better essay. Closer 1.2 is the better thing to install if you already passed the test and want machinery the agent cannot talk past. On the hook eval, after the close-path fixes, it is safer than a plain agent on false-done, unapproved push and budget overrun, but the main known weakness is that it often stops safely at the budget cap with the work already done, rather than closing as done. It does not replace connectors, a worktree runtime, or a weekly cost-per-accepted-change review.
 
 <br>
 
