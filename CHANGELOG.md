@@ -14,6 +14,9 @@
   a GitHub Action template. It will not start a new loop.
 - The done gate and `loop.py check` now run declared check commands and require an independent
   verifier.
+- Close-cost fix: once declared check commands pass they count as the script verifier
+  (the done gate records that itself). A budget cap closes as done if the contract is
+  already met, otherwise still `stopped: budget` with a handover.
 
 ## 1.1.0 - 26 Nov 2026
 

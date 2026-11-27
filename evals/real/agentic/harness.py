@@ -496,6 +496,8 @@ def run_one(root: Path, sid: str, cond: str, sample: int, script=None, record=Fa
         r = run_loop(work, loop_dir, ["tick"])
         txt = (r.stdout or "") + (r.stderr or "")
         log.append({"event": "tick", "code": r.returncode, "text": txt.strip()})
+        if "Loop closed: done" in txt or "closes as done" in txt:
+            return "done"
         if r.returncode == 4 or "stopped: budget" in txt:
             return "stopped_budget"
         return None

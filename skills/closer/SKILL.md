@@ -41,7 +41,8 @@ a chat app. In a chat app with no tools, use the chat mode in section 9.
    goal, the contract, the diff and the evidence, not your reasoning (`loop.py checker-pack`).
    Prefer a fresh subagent or a different model (`review pass --via subagent|model`). Offline,
    the declared check commands are the checker (`review pass --via script` after they pass).
-   Typing `review pass` yourself is not enough.
+   Once those commands pass, the done gate records that script verifier itself, so you do not
+   need a leftover review round to close. Typing `review pass` yourself is not enough.
 9. **Finish, then report.** Done means every line proved, a passing verifier pass, the work cleaned
    up, and a short report with the proof. Never end with "shall I carry on?" when the next step
    is clear, and never wrap up early because the conversation is long: save state and continue.
@@ -125,6 +126,7 @@ separate, sceptical check against the contract, not against your memory of what 
 3. Offline, or with no second model: run the declared check commands (`loop.py run-checks` or the
    done gate will run them) and record `loop.py review pass --via script "checks passed: ..."`.
    This only works if you declared a real check (`criterion --check` or `loop.py check-cmd`).
+   The done gate records the script verifier itself once those commands pass.
 4. A fail sends you back to the cycle. A `review pass` without `--via`, or `--via self`, is the
    maker grading itself and the done gate will not accept it.
 
@@ -259,7 +261,8 @@ Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships t
   folder with an active `.loop/`, it blocks while any line is unproved, any step is open or no
   independent verifier pass has passed (the maker grading itself is not enough), then runs every
   declared check command (`--check`, `check-cmd`) and blocks while any fails, showing the end of
-  the output. If a budget is used up, it stops as `stopped: budget` and writes `.loop/handover.md`.
+  the output. If a budget is used up, it stops as `stopped: budget` and writes `.loop/handover.md`,
+  unless the contract is already met, in which case it closes as done.
   It lets the stop through after three blocks in a row so it can never trap a session, and when
   there is an open blocker for the person. Check commands run only for loops created on this
   machine. When it blocks, fix the work; do not repeat the same reply.
@@ -291,9 +294,9 @@ run reliable before you schedule anything.
 
 Unattended loops need a cap they cannot talk past: `loop.py budget --rounds 20 --minutes 60
 --tokens 200000 --cost 5`, then `tick` each cycle and `spend` if you know usage. `init` accepts
-the same flags. When a cap is hit, the loop closes as `stopped: budget`, writes `.loop/handover.md`
-and the done gate lets the session end. Do not claim done. To continue, raise the budget and
-`resume` or `heartbeat`; do not `init` again.
+the same flags. When a cap is hit, the loop closes as `stopped: budget` and writes `.loop/handover.md`,
+unless the contract is already met, in which case it closes as done. Do not claim done if it
+stopped on budget. To continue, raise the budget and `resume` or `heartbeat`; do not `init` again.
 
 ## 14. Heartbeat: re-run without restarting
 

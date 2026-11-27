@@ -210,6 +210,39 @@ class V12(unittest.TestCase):
         self.assertEqual(self.state()["stop_reason"], "budget")
         self.assertTrue(os.path.exists(os.path.join(self.dir, "handover.md")))
 
+
+    def test_passing_checks_count_as_the_script_verifier(self):
+        """Declared check commands that pass are the script verifier; no leftover review round."""
+        self.finished()  # criteria proved, steps done, no review
+        self.run_loop("check-cmd", "true")
+        r = self.run_loop("check")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.state()["reviews"][-1]["via"], "script")
+        r = self.run_loop("gate", stdin="{}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = self.run_loop("close", "done", "--summary", "checks were the verifier")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.state()["status"], "done")
+
+    def test_failing_checks_are_not_a_script_verifier(self):
+        self.finished()
+        self.run_loop("check-cmd", "false")
+        r = self.run_loop("check")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertFalse(self.state().get("reviews"))
+
+    def test_tick_closes_as_done_when_the_contract_is_already_met(self):
+        """A budget cap still closes as done if checks already pass, instead of stopped: budget."""
+        self.finished()
+        self.run_loop("check-cmd", "true")
+        self.run_loop("budget", "--rounds", "1")
+        r = self.run_loop("tick")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Loop closed: done", r.stdout)
+        self.assertNotIn("stopped: budget", r.stdout)
+        self.assertEqual(self.state()["status"], "done")
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "handover.md")))
+
     # ---- heartbeat
     def test_heartbeat_with_no_loop(self):
         r = self.run_loop("heartbeat")

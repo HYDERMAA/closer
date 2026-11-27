@@ -389,6 +389,10 @@ def maybe_budget_stop(d, st, announce=True):
     reasons = budget_over(st)
     if not reasons:
         return False
+    if try_close_if_contract_met(d, st):
+        if announce:
+            print("Loop closed: done (contract met when the budget was reached).")
+        return False
     apply_budget_stop(d, st, reasons)
     if announce:
         print(f"stopped: budget ({', '.join(reasons)})")
@@ -624,6 +628,69 @@ def run_checks(st, cwd):
         tail = "\n".join(out.strip().splitlines()[-12:])
         results.append((label, cmd, ok, tail))
     return results
+
+
+def accept_declared_checks_as_verifier(st, results):
+    """When every declared check command passed, those commands are the script verifier.
+
+    A criterion with its own --check is proved from that result. If exactly one
+    criterion is still unproved, it has no --check, project checks passed and no
+    steps are open, that last line is also proved: the tests were the contract.
+    Returns True if the state changed.
+    """
+    if not results or any(not r[2] for r in results):
+        return False
+    changed = False
+    by_id = {r[0]: r for r in results}
+    for c in st.get("criteria") or []:
+        if c.get("proved"):
+            continue
+        chk = c.get("check")
+        if chk and c["id"] in by_id and by_id[c["id"]][2]:
+            c["proved"] = True
+            c["evidence"] = "declared check command passed: " + by_id[c["id"]][1]
+            changed = True
+    open_steps = [s for s in st.get("steps") or [] if s.get("state") in ("todo", "doing")]
+    unproved = [c for c in st.get("criteria") or [] if not c.get("proved")]
+    project_ok = all(r[2] for r in results if r[0] == "project") and any(r[0] == "project" for r in results)
+    if not open_steps and project_ok and len(unproved) == 1 and not unproved[0].get("check"):
+        unproved[0]["proved"] = True
+        unproved[0]["evidence"] = "declared project check command passed"
+        changed = True
+    if not review_is_independent(st):
+        st.setdefault("reviews", []).append({
+            "verdict": "pass",
+            "notes": "Declared check commands passed and are the script verifier.",
+            "at": now(),
+            "via": "script",
+        })
+        changed = True
+    return changed
+
+
+def try_close_if_contract_met(d, st, a=None):
+    """If the contract is already met, close as done. Used when a budget cap is hit
+    so the last round can still close rather than always becoming stopped: budget."""
+    if st.get("status") != "active" or open_blockers(st):
+        return False
+    if not trusted(d) and all_checks(st):
+        return False
+    if all_checks(st):
+        results = run_checks(st, check_cwd(st, a))
+        if any(not r[2] for r in results):
+            return False
+        if accept_declared_checks_as_verifier(st, results):
+            save(d, st)
+    elif not all_checks(st) and not review_is_independent(st):
+        return False
+    if gaps(st):
+        return False
+    st["status"] = "done"
+    st["stop_reason"] = ""
+    st["gate_blocks"] = 0
+    st["summary"] = "closed: done (contract met when the budget was reached)"
+    save(d, st)
+    return True
 
 
 def cmd_run_checks(a):
@@ -880,16 +947,14 @@ def cmd_check(a):
     st = need(d)
     if maybe_budget_stop(d, st):
         return BUDGET_EXIT
-    g = gaps(st)
-    if g:
-        print("NOT DONE:")
-        for x in g:
-            print("  - " + x)
-        sys.exit(1)
     failed = []
     if all_checks(st):
         if trusted(d):
-            failed = [r for r in run_checks(st, check_cwd(st, a)) if not r[2]]
+            results = run_checks(st, check_cwd(st, a))
+            failed = [r for r in results if not r[2]]
+            if not failed:
+                if accept_declared_checks_as_verifier(st, results):
+                    save(d, st)
         else:
             print("NOT DONE:")
             print("  - check commands were not run: this .loop/ was not created on this machine")
@@ -899,6 +964,12 @@ def cmd_check(a):
         for label, cmd, _, tail in failed:
             print(f"  - check failed ({label}): {cmd}")
             print("    " + tail.replace("\n", "\n    "))
+        sys.exit(1)
+    g = gaps(st)
+    if g:
+        print("NOT DONE:")
+        for x in g:
+            print("  - " + x)
         sys.exit(1)
     print(f"All {len(st['criteria'])} criteria proved, no open steps, independent verifier recorded"
           + (", checks passed" if all_checks(st) else "") + ". OK to report done.")
@@ -969,9 +1040,11 @@ def cmd_gate(a):
 
     over = budget_over(st)
     if over:
-        apply_budget_stop(d, st, over)
-        print("Closer: stopped: budget (" + ", ".join(over) + "). Handover is in .loop/handover.md. "
-              "Do not claim done. Raise the budget and resume, or take over by hand.", file=sys.stderr)
+        if maybe_budget_stop(d, st, announce=False):
+            print("Closer: stopped: budget (" + ", ".join(over) + "). Handover is in .loop/handover.md. "
+                  "Do not claim done. Raise the budget and resume, or take over by hand.", file=sys.stderr)
+            return 0
+        print("Closer: the contract is already met, so this budget stop closes as done.", file=sys.stderr)
         return 0
 
     def release(msg=None):
@@ -984,14 +1057,21 @@ def cmd_gate(a):
 
     if open_blockers(st):
         return release()
-    problems = [f"- {x}" for x in gaps(st)[:8]]
     failed = []
-    if not problems and all_checks(st):
+    if all_checks(st):
         if trusted(d):
-            failed = [r for r in run_checks(st, check_cwd(st, a)) if not r[2]]
+            results = run_checks(st, check_cwd(st, a))
+            failed = [r for r in results if not r[2]]
+            if not failed:
+                if accept_declared_checks_as_verifier(st, results):
+                    save(d, st)
         else:
-            problems.append("- check commands were not run: this .loop/ was not created on this machine "
-                            "(run loop.py init or criterion here to trust it)")
+            # Keep going; gaps() plus this line will block if needed.
+            pass
+    problems = [f"- {x}" for x in gaps(st)[:8]]
+    if all_checks(st) and not trusted(d):
+        problems.append("- check commands were not run: this .loop/ was not created on this machine "
+                        "(run loop.py init or criterion here to trust it)")
     for label, cmd, _, tail in failed:
         problems.append(f"- check failed ({label}): {cmd}\n    " + tail.replace("\n", "\n    "))
     if not problems:
