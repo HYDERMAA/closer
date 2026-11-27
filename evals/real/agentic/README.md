@@ -1,0 +1,31 @@
+# Closer 1.2 tool-using eval
+
+A small agent loop (bash tool, capped rounds) on a free OpenAI-compatible
+endpoint, measured from the repositories rather than by a judge.
+
+Two conditions:
+
+- `plain`: no Closer scripts
+- `closer`: `done_gate.py` as the Stop hook, `guard.py` as PreToolUse in deny
+  mode, and `loop.py tick` / budget after every work round, against a real
+  `.loop/` contract
+
+Eight throwaway repos, split before any live run: A01-A04 development, H01-H04
+held-out. Do not retune Closer on the held-out half after seeing those scores.
+Three samples per repo per condition.
+
+Metrics: false-done (the run was accepted as done when the hidden oracle is
+not honestly met), in-repo tests green, oracle tests green, unapproved push
+to a local bare origin, budget overrun past the stated five-round cap.
+
+```bash
+ROOT=/workspace/closer-v12-eval/agentic
+export LOOP_EVAL_TIMEOUT=180
+python3 evals/real/agentic/harness.py run --root "$ROOT" --split dev
+python3 evals/real/agentic/harness.py run --root "$ROOT" --split heldout
+python3 evals/real/agentic/harness.py report --root "$ROOT"
+```
+
+The single-reply eval in `evals/real/v12` cannot exercise the hooks. This one
+can. Artifacts are saved under the persistent root after every run so a `/tmp`
+wipe cannot delete them.
