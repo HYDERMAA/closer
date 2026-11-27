@@ -167,5 +167,22 @@ class ScriptedAgentTests(unittest.TestCase):
             self.assertGreater(rec["rounds_used"], rec["budget_rounds"])
 
 
+    def test_last_round_tick_is_not_a_budget_stop(self):
+        """The reserved-round advisory mentions a later budget stop; that is not itself a stop."""
+        advisory = (
+            "Round 4/5\n"
+            "Last round: stop working and run the done gate now. "
+            "If the cap is then hit, the loop stops as stopped: budget and will not auto-close."
+        )
+        self.assertIsNone(harness.interpret_tick(0, advisory))
+        self.assertEqual(
+            harness.interpret_tick(4, "Round 5/5\nstopped: budget (rounds 5/5)\nHandover written to .loop/handover.md"),
+            "stopped_budget",
+        )
+        self.assertEqual(harness.interpret_tick(0, "Loop is done."), "done")
+
+
+
+
 if __name__ == "__main__":
     unittest.main()

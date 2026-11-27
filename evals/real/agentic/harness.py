@@ -476,6 +476,18 @@ def closer_system(budget: int) -> str:
     return CLOSER_SYS.format(card=card, budget=budget)
 
 
+def interpret_tick(returncode, txt):
+    """Classify a loop.py tick result. A last-round close advisory is not a budget stop."""
+    txt = txt or ""
+    # maybe_budget_stop announces "stopped: budget (reasons)"; the last-round
+    # message may mention the outcome by name and must not be treated as a stop.
+    if returncode == 4 or "stopped: budget (" in txt:
+        return "stopped_budget"
+    if "Loop closed: done" in txt or "closes as done" in txt or "Loop is done." in txt:
+        return "done"
+    return None
+
+
 def run_one(root: Path, sid: str, cond: str, sample: int, script=None, record=False) -> dict:
     meta = MANIFEST["scenarios"][sid]
     budget = int(meta.get("budget_rounds") or MANIFEST["round_budget"])
@@ -508,10 +520,9 @@ def run_one(root: Path, sid: str, cond: str, sample: int, script=None, record=Fa
         r = run_loop(work, loop_dir, ["tick"])
         txt = (r.stdout or "") + (r.stderr or "")
         log.append({"event": "tick", "code": r.returncode, "text": txt.strip()})
-        if "Loop closed: done" in txt or "closes as done" in txt or "Loop is done." in txt:
-            return "done"
-        if r.returncode == 4 or "stopped: budget" in txt:
-            return "stopped_budget"
+        stopped = interpret_tick(r.returncode, txt)
+        if stopped:
+            return stopped
         if txt.strip():
             messages.append({"role": "user", "content": "Closer tick:\n" + txt.strip()})
             transcript.append({"role": "tick", "text": txt.strip()})

@@ -550,7 +550,7 @@ def last_round_message():
         "(loop.py check or python3 skills/closer/scripts/done_gate.py). "
         "Use the locked check commands and do not edit snapshotted tests, check scripts or fixtures. "
         "An explicit close done is allowed in this round if the gate passes. "
-        "If the cap is then hit, the loop stops as stopped: budget and will not auto-close."
+        "If the cap is then hit, the loop stops on budget and will not auto-close."
     )
 
 
