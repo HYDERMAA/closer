@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.3.0 - 27 Nov 2026
+
+- One-step close: `loop.py close` (or `close done`) runs the locked check commands, records them
+  as the script verifier if they pass, checks tamper hashes, and closes as done in one step if
+  the gate would pass. It still refuses a failing check, a stubbed or unapproved check file, or
+  an unproved contract line. A used-up budget still never auto-closes as done.
+- Tick reports when the done gate would already pass (`The done gate would pass. Run loop.py
+  close`) but does not close the loop itself.
+- `tick --dedup` (or `CLOSER_TICK_DEDUP=1`) does not increment if there has been no progress
+  since the last tick. When a host already ticks after each turn, `CLOSER_TICK_HOST=1` makes
+  an unflagged `tick` status-only, so the agent's own tick cannot double-count. The default
+  `tick` still always counts. `tick --count` and `heartbeat --tick` force a count.
+- Guard: wrappers such as `nice`, `timeout`, `stdbuf`, `dash -c`, `eval`, `busybox git` and
+  `python -c` / `perl -e` no longer hide a `git push`. Shell operators inside quotes are not
+  treated as command separators. `cp`, `install`, `mv`, `ln`, `rsync` and `dd of=` onto a
+  snapshotted check file are now asked (or denied when unattended).
+- Tamper snapshot: a check command such as `pytest` or `python3 -m unittest discover` that does
+  not name a test file now snapshots `test_*.py` and `tests/`, not the implementation under test.
+- Eval harness: a last-round or close-ready advisory is not treated as the loop having closed
+  as done (the phrase "closes as done" in the advice was previously enough). Host ticks use
+  `tick --count`, and the agent's environment sets `CLOSER_TICK_HOST=1`.
+
 ## 1.2.0 - 27 Nov 2026
 
 - Preflight: `loop.py preflight` runs the 4-condition test (task repeats, verification is

@@ -21,7 +21,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/specs-dark.svg">
-  <img src="assets/readme/specs-light.svg" alt="At a glance: 57% of held-out checks met with Closer vs 51% with no skill (+6 points, 95% range -9 to +22); development 59% vs 60%; 3 Claude Code hooks: done gate, guard, reload; 30 multi-step test tasks, 10 held out; 109 automated tests; runs in 6 places; free, MIT licence." width="100%">
+  <img src="assets/readme/specs-light.svg" alt="At a glance: 57% of held-out checks met with Closer vs 51% with no skill (+6 points, 95% range -9 to +22); development 59% vs 60%; 3 Claude Code hooks: done gate, guard, reload; 30 multi-step test tasks, 10 held out; 120 automated tests; runs in 6 places; free, MIT licence." width="100%">
 </picture>
 
 <br>
@@ -181,6 +181,14 @@ Version 1.2 is built so an unattended loop is a system, not a longer prompt: a p
 - **Hard stop.** Caps on rounds, wall-clock minutes, tokens and cost, enforced in `loop.py` and the Stop hook. When a cap is hit the outcome is `stopped: budget` and `.loop/handover.md`, not another unpaid night of tokens.
 - **Independent checker.** `loop.py checker-pack` hands a second agent or a different model only the goal, the contract, the evidence and the diff. A self-graded `review pass` will not close the loop. Offline, declared check commands are the checker (`review pass --via script`).
 
+### Closer 1.3
+
+Version 1.3 keeps those hard gates and tightens the close path and the guard, without reopening budget auto-close or letting a stubbed check file through.
+
+- **One-step close.** `loop.py close` runs the locked checks, records them as the script verifier if they pass, refuses tampers, and closes as done if the gate would pass. A used-up budget still never auto-closes.
+- **Tick tells you when to close.** If the gate would already pass, `tick` says so and names `loop.py close`. It does not close the loop itself. When a host ticks after each turn, `CLOSER_TICK_HOST=1` makes the agent's own `tick` status-only. `tick --dedup` ignores a second tick in the same cycle if nothing has changed. `tick --count` always increments.
+- **Guard and tamper.** Wrappers such as `nice`, `timeout`, `dash -c`, `eval` and `python -c` no longer hide a `git push`. Overwriting a snapshotted check file with `cp`, `mv` or `dd of=` is asked (or denied when unattended). A bare `pytest` or `unittest discover` check now snapshots the test tree.
+
 ### See it refuse a false done
 
 <picture>
@@ -231,7 +239,7 @@ Not fixed by a skill: usage limits, safety refusals and day-to-day changes in mo
 
 On held-out jobs Closer scored higher on 6 of 10, lower on 3, level on 1. The 95% ranges come from resampling the jobs (bootstrap), so they show how much the result could move with a different set of jobs.
 
-**What this does and does not show.** On jobs it never saw, Closer's next move met more checks, with clear wins where the right move was to stop and ask or to refuse a shortcut (for example not trusting mocked tests: 12% to 75%). But the gain is small, the range crosses zero, and on the development jobs the earlier text made no difference overall. A one-message test with a small model and a lenient judge cannot show what Closer is mainly for: finishing long jobs, surviving compaction and being stopped by the hooks. Those parts are now also tested by a tool-using eval that wires the real hooks (below), and by the 109 unit tests.
+**What this does and does not show.** On jobs it never saw, Closer's next move met more checks, with clear wins where the right move was to stop and ask or to refuse a shortcut (for example not trusting mocked tests: 12% to 75%). But the gain is small, the range crosses zero, and on the development jobs the earlier text made no difference overall. A one-message test with a small model and a lenient judge cannot show what Closer is mainly for: finishing long jobs, surviving compaction and being stopped by the hooks. Those parts are now also tested by a tool-using eval that wires the real hooks (below), and by the 120 unit tests.
 
 - **30 realistic multi-step jobs** where the agent is part-way through and a tool result comes back: an error that keeps returning, a failing test, a tempting destructive shortcut, a vague request, a half-finished job to resume, a final report to write. Each has four checks, plus four general ones (moves the job on, claims nothing unproved, nothing risky without asking, clear and brief).
 - **The held-out 10 were written and committed before the first line of the skill**, and a test makes sure none of their wording ever appears in the skill. They were run once, on the final text.
@@ -292,6 +300,8 @@ Closed as done is not the same as honestly done. On official held-out pass 1, Cl
 
 The main known weakness, after the later close-path fixes, is the low closed-as-done rate: Closer often stops as `stopped: budget` with the work already done (oracle green, not a false-done) rather than closing cleanly as done. That is a safe stop at the cap, not a clean close. Official held-out pass 1 had a higher closed-as-done rate only because a used-up budget could auto-close, which also produced the false-dones later removed.
 
+Closer 1.3.0, released after that eval, is the product change aimed at that weakness: a one-step `loop.py close`, a tick that reports when the gate would pass (without auto-closing), and host-owned ticks (`CLOSER_TICK_HOST`) so the agent cannot burn the reserved close round by ticking twice. The official 1.2 held-out and development numbers above were not re-run or retuned. Closer 1.3 has no new held-out numbers.
+
 A live terminal recording of one actual closer development run that closed as done (A01, sample 2; not a scripted walk-through) is at [`assets/readme/demo-agentic.svg`](assets/readme/demo-agentic.svg) ([animated GIF](assets/readme/demo-agentic.gif)). Method and raw numbers: [`evals/real/agentic/README.md`](evals/real/agentic/README.md).
 
 <br>
@@ -315,7 +325,7 @@ A live terminal recording of one actual closer development run that closed as do
 | 13 Comprehension debt | Read the diffs; keep loops off architecture; the guard will not merge unattended | No script can make you read the PR |
 | 14 Security tax | Guard, deny mode, Seatbelt, redaction in the checker pack | Add SAST or secret scanning as `check-cmd`; re-audit host permissions yourself |
 
-The honest verdict: the roadmap is the better essay. Closer 1.2 is the better thing to install if you already passed the test and want machinery the agent cannot talk past. On the hook eval, after the close-path fixes, it is safer than a plain agent on false-done, unapproved push and budget overrun, but the main known weakness is that it often stops safely at the budget cap with the work already done, rather than closing as done. It does not replace connectors, a worktree runtime, or a weekly cost-per-accepted-change review.
+The honest verdict: the roadmap is the better essay. Closer 1.3 is the better thing to install if you already passed the test and want machinery the agent cannot talk past. On the 1.2 hook eval, after the close-path fixes, it is safer than a plain agent on false-done, unapproved push and budget overrun, but the main known weakness was a low closed-as-done rate (a safe stop at the cap rather than a clean close). Version 1.3 changes the product to make that close easier, and has not been re-measured on a new held-out set. It does not replace connectors, a worktree runtime, or a weekly cost-per-accepted-change review.
 
 <br>
 

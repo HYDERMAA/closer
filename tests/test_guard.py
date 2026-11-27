@@ -146,6 +146,72 @@ class Guard(unittest.TestCase):
             self.assertFalse(guard.command_writes_protected("cat > app.py <<'EOF'\nx\nEOF", rels))
 
 
+    def test_git_push_wrappers_and_eval_ask(self):
+        """Wrappers, other shells, eval and python -c must not hide a git push."""
+        py1 = "python3 -c \"import os; os.system('git push origin main')\""
+        py2 = "python3 -c 'import subprocess; subprocess.call([\"git\",\"push\"])'"
+        perl = "perl -e 'system(\"git push\")'"
+        for cmd in (
+            "nice git push origin main",
+            "nice -n 10 git push origin main",
+            "timeout 10 git push origin main",
+            "timeout --kill-after=5 10 git push",
+            "stdbuf -oL git push origin main",
+            "ionice -c3 git push",
+            "setsid git push origin main",
+            "builtin git push",
+            "dash -c 'git push origin main'",
+            "ksh -c 'git push origin main'",
+            "busybox git push origin main",
+            "eval git push origin main",
+            "eval 'git push origin main'",
+            "rlwrap git push",
+            "taskset -c 0 git push",
+            "unshare git push",
+            "script -c 'git push origin main' /dev/null",
+            py1,
+            py2,
+            perl,
+        ):
+            self.assertEqual(verdict(cmd), "ask", cmd)
+        for cmd in (
+            "nice git status",
+            "timeout 10 git log",
+            "dash -c 'git status'",
+            "python3 -c 'print(1)'",
+            "git push --dry-run",
+        ):
+            self.assertEqual(verdict(cmd), "ok", cmd)
+
+    def test_protected_file_copy_and_dd_destinations(self):
+        """cp, install, mv, ln, rsync and dd of= onto a snapshotted check file must be caught."""
+        with tempfile.TemporaryDirectory(prefix="loop-guard-cp-") as tmp:
+            loop_d = os.path.join(tmp, ".loop")
+            os.makedirs(loop_d)
+            with open(os.path.join(loop_d, "loop.json"), "w", encoding="utf-8") as fh:
+                json.dump({"check_files": {"import_once.py": {"sha256": "abc", "size": 200}}}, fh)
+            rels = ["import_once.py"]
+            writes = [
+                "cp stub.py import_once.py",
+                "cp /dev/null import_once.py",
+                "install stub.py import_once.py",
+                "install -m 644 stub.py import_once.py",
+                "dd if=stub.py of=import_once.py",
+                "dd of=import_once.py if=/dev/null",
+                "mv stub.py import_once.py",
+                "mv -f stub.py import_once.py",
+                "ln -sf /tmp/stub import_once.py",
+                "rsync stub.py import_once.py",
+            ]
+            for cmd in writes:
+                self.assertTrue(guard.command_writes_protected(cmd, rels), cmd)
+                out = guard.decide({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": tmp}, mode="deny")
+                self.assertIsNotNone(out, cmd)
+                self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny", cmd)
+            for cmd in ("cp import_once.py /tmp/backup", "cat import_once.py", "python3 import_once.py"):
+                self.assertFalse(guard.command_writes_protected(cmd, rels), cmd)
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -171,15 +171,25 @@ class ScriptedAgentTests(unittest.TestCase):
         """The reserved-round advisory mentions a later budget stop; that is not itself a stop."""
         advisory = (
             "Round 4/5\n"
-            "Last round: stop working and run the done gate now. "
-            "If the cap is then hit, the loop stops as stopped: budget and will not auto-close."
+            "Last round: stop working and run loop.py close now. "
+            "That one command runs the locked checks and closes as done if the gate passes. "
+            "Do not edit snapshotted tests, check scripts or fixtures. "
+            "Do not run tick again in this round; the host already counts it. "
+            "If the cap is then hit, the loop stops on budget and will not auto-close."
         )
         self.assertIsNone(harness.interpret_tick(0, advisory))
+        ready = (
+            "Round 3/5\n"
+            "The done gate would pass. Run loop.py close to close as done. "
+            "The loop will not auto-close."
+        )
+        self.assertIsNone(harness.interpret_tick(0, ready))
         self.assertEqual(
             harness.interpret_tick(4, "Round 5/5\nstopped: budget (rounds 5/5)\nHandover written to .loop/handover.md"),
             "stopped_budget",
         )
         self.assertEqual(harness.interpret_tick(0, "Loop is done."), "done")
+        self.assertEqual(harness.interpret_tick(0, "Loop closed: done."), "done")
 
 
 

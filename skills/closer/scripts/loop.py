@@ -19,13 +19,16 @@ a plain Markdown view the person can read. Standard library only, Python 3.8+.
     loop.py review pass "fresh-eyes check against the contract: all 3 lines hold"
     loop.py lesson "Tests here need the dev server running first (npm run dev)"
     loop.py show | resume | check
-    loop.py close done|blocked|stopped --summary "..."   # done needs a passing independent review
+    loop.py close                        # run the locked checks and close as done if the gate passes
+    loop.py close done|blocked|stopped --summary "..."
     loop.py run-checks                   # run every declared check command now
     loop.py gate                         # Claude Code Stop hook (same as scripts/done_gate.py)
     loop.py session-start                # Claude Code SessionStart hook: re-load the loop after compaction
     loop.py preflight --repeats weekly --verify "npm test" --budget yes --tools yes
     loop.py budget --rounds 20 --minutes 60 --tokens 200000 --cost 5
     loop.py tick                         # count one work round; last remaining round is reserved for closing
+    loop.py tick --dedup                 # do not increment if this cycle was already ticked
+    loop.py tick --count                 # always increment (use this when the host ticks)
     loop.py spend --tokens 1200 --cost 0.02
     loop.py checker-pack                 # goal, contract, evidence, diff; no maker reasoning
     loop.py review pass --via subagent|model|script "..."
@@ -35,6 +38,7 @@ Exit codes: 0 ok, 1 check failed or bad input, 3 retry budget used (stop and cha
 4 stopped because a round, time, token or cost budget was used up.
 """
 import argparse
+import copy
 import datetime as _dt
 import hashlib
 import shlex
@@ -396,6 +400,63 @@ def file_sha256(path):
     return h.hexdigest()
 
 
+def _check_discovers_tests(tokens):
+    """True if the command runs pytest or unittest without necessarily naming a file."""
+    joined = " ".join(tokens)
+    if any(os.path.basename(t) in ("pytest", "py.test") or t == "pytest" for t in tokens):
+        return True
+    if "-m" in tokens:
+        try:
+            i = tokens.index("-m")
+            if i + 1 < len(tokens) and tokens[i + 1] in ("unittest", "pytest"):
+                return True
+        except ValueError:
+            pass
+    if re.search(r"\bunittest\b", joined) and "discover" in tokens:
+        return True
+    return False
+
+
+def _named_a_test_file(tokens, cwd):
+    for tok in tokens:
+        raw = (tok or "").strip().strip("'\"")
+        if not raw or raw.startswith("-"):
+            continue
+        full = raw if os.path.isabs(raw) else os.path.join(cwd, raw)
+        if os.path.isfile(full) and _looks_like_test_rel(os.path.relpath(os.path.realpath(full), os.path.realpath(cwd))):
+            return True
+        if raw.replace(".", os.sep) and os.path.isfile(os.path.join(cwd, raw.replace(".", os.sep) + ".py")):
+            rel = raw.replace(".", os.sep) + ".py"
+            if _looks_like_test_rel(rel):
+                return True
+    return False
+
+
+def _looks_like_test_rel(rel):
+    rel = (rel or "").replace("\\", "/")
+    base = os.path.basename(rel)
+    if base.startswith("test_") and base.endswith(".py"):
+        return True
+    if base.endswith("_test.py") or base == "conftest.py":
+        return True
+    return rel.startswith("tests/") or "/tests/" in rel
+
+
+def _discover_test_tree(cwd):
+    rels = set()
+    cwd = os.path.realpath(cwd)
+    for dirpath, dirnames, files in os.walk(cwd):
+        dirnames[:] = [n for n in dirnames if n not in ("__pycache__", ".git", ".loop", ".venv", "venv", "node_modules")]
+        for name in files:
+            full = os.path.realpath(os.path.join(dirpath, name))
+            if not full.startswith(cwd + os.sep):
+                continue
+            rel = os.path.relpath(full, cwd)
+            if _looks_like_test_rel(rel):
+                rels.add(rel)
+    return sorted(rels)
+
+
 def discover_check_files(st, cwd):
     """Files the declared check commands depend on: the check scripts themselves,
     in-repo test files they name, and fixture folders. Not the implementation
@@ -433,6 +494,9 @@ def discover_check_files(st, cwd):
                     add_path(tokens[i + 2])
             except ValueError:
                 pass
+        if _check_discovers_tests(tokens) and not _named_a_test_file(tokens, cwd):
+            for rel in _discover_test_tree(cwd):
+                rels.add(rel)
 
     for folder in ("fixtures", "testdata", "golden", "tests/fixtures"):
         root = os.path.join(cwd, folder)
@@ -546,10 +610,10 @@ def last_round_for_close(st):
 
 def last_round_message():
     return (
-        "Last round: stop working and run the done gate now "
-        "(loop.py check or python3 skills/closer/scripts/done_gate.py). "
-        "Use the locked check commands and do not edit snapshotted tests, check scripts or fixtures. "
-        "An explicit close done is allowed in this round if the gate passes. "
+        "Last round: stop working and run loop.py close now. "
+        "That one command runs the locked checks and closes as done if the gate passes. "
+        "Do not edit snapshotted tests, check scripts or fixtures. "
+        "Do not run tick again in this round; the host already counts it. "
         "If the cap is then hit, the loop stops on budget and will not auto-close."
     )
 
@@ -889,6 +953,82 @@ def accept_declared_checks_as_verifier(st, results):
     return changed
 
 
+def evaluate_gate(d, st, a, apply_verifier=False, persist=True):
+    """Run locked checks and collect reasons the gate would refuse.
+
+    If apply_verifier is true and every declared check passed, those checks
+    are recorded as the script verifier. persist=True (the default) writes
+    that change. This never closes the loop and never treats a used-up
+    budget as done.
+    """
+    problems = []
+    cwd = check_cwd(st, a)
+    if all_checks(st):
+        if not trusted(d):
+            problems.append("check commands were not run: this .loop/ was not created on this machine")
+        else:
+            results = run_checks(st, cwd)
+            failed = [r for r in results if not r[2]]
+            if not failed and apply_verifier:
+                if accept_declared_checks_as_verifier(st, results) and persist:
+                    save(d, st)
+            for label, cmd, _, tail in failed:
+                problems.append("check failed (%s): %s" % (label, cmd))
+                if tail:
+                    problems.append("    " + tail.replace("\n", "\n    "))
+    problems.extend(gaps(st))
+    problems.extend(check_files_tampered(st, cwd))
+    return problems
+
+
+def gate_would_pass(d, st, a):
+    """True if an explicit close would succeed now, without changing the loop."""
+    probe = copy.deepcopy(st)
+    problems = evaluate_gate(d, probe, a, apply_verifier=True, persist=False)
+    return not problems
+
+
+def close_ready_message():
+    return (
+        "The done gate would pass. Run loop.py close to close as done. "
+        "The loop will not auto-close."
+    )
+
+
+def progress_fingerprint(st, cwd):
+    """A cheap signature of work since the last tick: loop progress plus project file sizes.
+
+    Budget counters are left out so a tick itself does not look like new work.
+    """
+    cwd = os.path.realpath(cwd or st.get("cwd") or os.getcwd())
+    parts = [
+        st.get("status") or "",
+        json.dumps(st.get("criteria") or [], sort_keys=True, default=str),
+        json.dumps(st.get("steps") or [], sort_keys=True, default=str),
+        json.dumps(st.get("reviews") or [], sort_keys=True, default=str),
+        json.dumps(st.get("notes") or [], sort_keys=True, default=str),
+        json.dumps(st.get("checks") or [], sort_keys=True, default=str),
+    ]
+    skip = {".git", ".loop", "__pycache__", ".venv", "venv", "node_modules"}
+    files = []
+    if os.path.isdir(cwd):
+        for dirpath, dirnames, names in os.walk(cwd):
+            dirnames[:] = [n for n in dirnames if n not in skip]
+            for name in names:
+                if name.endswith((".pyc", ".pyo")):
+                    continue
+                full = os.path.join(dirpath, name)
+                try:
+                    rel = os.path.relpath(os.path.realpath(full), cwd)
+                    stt = os.stat(full)
+                    files.append("%s:%s:%s" % (rel, int(stt.st_mtime), stt.st_size))
+                except OSError:
+                    continue
+    files.sort()
+    parts.append("|".join(files[:400]))
+    return hashlib.sha256("\n".join(parts).encode("utf-8", errors="replace")).hexdigest()
+
+
 def cmd_run_checks(a):
     d = loop_dir(a.dir)
     st = need(d)
@@ -1182,16 +1322,28 @@ def cmd_check(a):
 def cmd_close(a):
     d = loop_dir(a.dir)
     st = need(d)
+    a.state = a.state or "done"
     if a.state == "done":
-        g = gaps(st, need_review=not a.no_review)
-        tampers = check_files_tampered(st, check_cwd(st, a))
-        if g or tampers:
+        if maybe_budget_stop(d, st):
+            return BUDGET_EXIT
+        st = need(d)
+        if st.get("status") != "active":
+            print("Cannot close as done: the loop is already %s" % (st.get("status"),)
+                  + (": %s" % st.get("stop_reason") if st.get("stop_reason") else "") + ".")
+            sys.exit(1)
+        # One-step close: run locked checks, record them as the script verifier
+        # if they pass, then refuse on any remaining gap or tamper. Never skips
+        # tamper protection and never auto-closes from a budget cap.
+        if not a.no_review:
+            problems = evaluate_gate(d, st, a, apply_verifier=True)
+            st = need(d)
+        else:
+            problems = list(gaps(st, need_review=False)) + check_files_tampered(st, check_cwd(st, a))
+        if problems:
             print("Cannot close as done:")
-            for x in g:
+            for x in problems:
                 print("  - " + x)
-            for x in tampers:
-                print("  - " + x)
-            if tampers:
+            if any(("check file" in x) or ("stubbed" in x) for x in problems):
                 print("Fix the work, never the check. If the person approved a change to a check file,")
                 print("record it with: loop.py approve-check-file <path>")
             else:
@@ -1350,13 +1502,41 @@ def cmd_tick(a):
         return 1
     lock_checks(st, st.get("cwd"))
     b = ensure_budget(st)
+    force = bool(getattr(a, "count", False)) or os.environ.get("CLOSER_TICK_ALWAYS", "").lower() in ("1", "true", "yes")
+    dedup = bool(getattr(a, "dedup", False)) or os.environ.get("CLOSER_TICK_DEDUP", "").lower() in ("1", "true", "yes")
+    host_owned = os.environ.get("CLOSER_TICK_HOST", "").lower() in ("1", "true", "yes")
+    cwd = st.get("cwd") or check_cwd(st, a)
+    fp = progress_fingerprint(st, cwd)
+    if host_owned and not force:
+        print(f"Round {b['rounds']}" + (f"/{b['max_rounds']}" if _lim(b.get("max_rounds")) is not None else "")
+              + " (host already ticks this cycle)")
+        if last_round_for_close(st):
+            print(last_round_message())
+        elif gate_would_pass(d, st, a):
+            print(close_ready_message())
+        return 0
+    if dedup and not force and b.get("last_tick_fingerprint") == fp and int(b.get("rounds") or 0) > 0:
+        print(f"Round {b['rounds']}" + (f"/{b['max_rounds']}" if _lim(b.get("max_rounds")) is not None else "")
+              + " (already counted this cycle)")
+        if last_round_for_close(st):
+            print(last_round_message())
+        elif gate_would_pass(d, st, a):
+            print(close_ready_message())
+        save(d, st)
+        return 0
     b["rounds"] = int(b.get("rounds") or 0) + 1
+    b["last_tick_fingerprint"] = fp
     save(d, st)
     print(f"Round {b['rounds']}" + (f"/{b['max_rounds']}" if _lim(b.get("max_rounds")) is not None else ""))
     if maybe_budget_stop(d, st):
         return BUDGET_EXIT
     if last_round_for_close(st):
         print(last_round_message())
+        if gate_would_pass(d, st, a):
+            print(close_ready_message())
+        return 0
+    if gate_would_pass(d, st, a):
+        print(close_ready_message())
     return 0
 
 
@@ -1471,6 +1651,7 @@ def cmd_heartbeat(a):
         maybe_budget_stop(d, st)
         return BUDGET_EXIT
     if getattr(a, "tick", False):
+        a.count = True
         rc = cmd_tick(a)
         if rc:
             return rc
@@ -1514,7 +1695,7 @@ def main(argv=None):
     for name, f in (("show", cmd_show), ("resume", cmd_resume), ("check", cmd_check), ("gate", cmd_gate),
                     ("run-checks", cmd_run_checks), ("session-start", cmd_session_start)):
         sub.add_parser(name).set_defaults(f=f)
-    p = sub.add_parser("close"); p.add_argument("state", choices=("done", "blocked", "stopped"))
+    p = sub.add_parser("close"); p.add_argument("state", nargs="?", choices=("done", "blocked", "stopped"), default="done")
     p.add_argument("--summary"); p.add_argument("--no-review", metavar="WHY")
     p.add_argument("--reason", help="for stopped: budget, or a short reason")
     p.set_defaults(f=cmd_close)
@@ -1538,7 +1719,12 @@ def main(argv=None):
     p.add_argument("--cost", type=float, help="maximum cost (loop.py spend --cost)")
     p.add_argument("--clear", action="store_true", help="remove all caps")
     p.set_defaults(f=cmd_budget)
-    p = sub.add_parser("tick"); p.set_defaults(f=cmd_tick)
+    p = sub.add_parser("tick")
+    p.add_argument("--dedup", action="store_true",
+                   help="do not increment if there has been no progress since the last tick")
+    p.add_argument("--count", action="store_true",
+                   help="always increment, even if --dedup, CLOSER_TICK_DEDUP or CLOSER_TICK_HOST is set")
+    p.set_defaults(f=cmd_tick)
     p = sub.add_parser("spend")
     p.add_argument("--tokens", type=int, default=0)
     p.add_argument("--cost", type=float, default=0)

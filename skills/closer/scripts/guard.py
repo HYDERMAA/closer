@@ -74,6 +74,92 @@ GIT_OPT_WITH_ARG = {
 }
 
 
+
+WRAPPERS_BARE = {
+    "sudo", "doas", "env", "command", "nohup", "time", "exec", "xargs",
+    "builtin", "eval", "setsid", "unshare", "rlwrap", "chronic",
+}
+WRAPPERS_WITH_OPTS = {"nice", "ionice", "stdbuf", "timeout", "taskset", "chrt"}
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish"}
+SCRIPT_LANGS = {"python", "python3", "perl", "ruby", "node", "nodejs"}
+
+
+def script_has_git_push(text):
+    """True if a -c/-e snippet looks like it will invoke git push."""
+    t = text or ""
+    if re.search(r"\bgit\b(?:\s+|['\"],?\s*)push\b", t, re.I):
+        return True
+    if re.search(r"""\[['"]git['"]\s*,\s*['"]push['"]""", t, re.I):
+        return True
+    return False
+
+
+def unwrap_command_words(words):
+    """Peel wrappers and env assignments. Return (words, inner_snippets, synthetic_words).
+
+    inner_snippets are shell strings (eval, sh -c, script -c) to re-segment.
+    synthetic_words are extra word lists to classify (for example git push inside python -c).
+    """
+    words = list(words or [])
+    inners, synth = [], []
+    while words:
+        w0 = os.path.basename(words[0])
+        if re.match(r"^\w+=", words[0]) or w0 in WRAPPERS_BARE:
+            if w0 == "eval" and len(words) >= 2:
+                inners.append(" ".join(words[1:]))
+                words = []
+                break
+            words = words[1:]
+            while words and words[0] in ("-E", "-n", "-r", "-0", "-"):
+                words = words[1:]
+            continue
+        if w0 in WRAPPERS_WITH_OPTS:
+            words = words[1:]
+            while words and words[0].startswith("-"):
+                opt = words[0]
+                words = words[1:]
+                if "=" in opt:
+                    continue
+                if words and not words[0].startswith("-"):
+                    if w0 == "timeout" and opt in ("--kill-after", "-k", "--signal", "-s"):
+                        words = words[1:]
+                    elif w0 == "nice" and opt in ("-n", "--adjustment"):
+                        words = words[1:]
+                    elif w0 == "ionice" and opt in ("-c", "-n", "-p", "--class", "--classdata", "--pid"):
+                        words = words[1:]
+                    elif w0 == "stdbuf" and opt in ("-i", "-o", "-e"):
+                        words = words[1:]
+                    elif w0 in ("taskset", "chrt"):
+                        words = words[1:]
+            if w0 == "timeout" and words and re.match(r"^[\d.]+[smhd]?$", words[0]):
+                words = words[1:]
+            continue
+        if w0 in SHELLS and len(words) >= 3 and words[1] in ("-c", "-lc"):
+            inners.append(words[2])
+            words = []
+            break
+        if w0 == "busybox" and len(words) >= 2:
+            words = words[1:]
+            continue
+        if w0 == "script" and "-c" in words:
+            i = words.index("-c")
+            if i + 1 < len(words):
+                inners.append(words[i + 1])
+            words = []
+            break
+        if w0 in SCRIPT_LANGS:
+            for i, w in enumerate(words[1:], 1):
+                if w in ("-c", "-e") and i + 1 < len(words):
+                    # Do not re-parse the snippet as shell (semicolons in Python
+                    # are not command separators). Only look for a git push.
+                    if script_has_git_push(words[i + 1]):
+                        synth.append(["git", "push"])
+                    break
+            break
+        break
+    return words, inners, synth
+
+
 def git_words(words):
     """Strip git global options so 'git -C /repo push' is seen as 'git push'."""
     if not words or os.path.basename(words[0]) != "git":
@@ -98,10 +184,53 @@ def git_words(words):
     return ["git", *words[i:]]
 
 
+def split_shell_parts(command):
+    """Split on shell operators, but not on those operators inside quotes."""
+    parts = []
+    buf = []
+    quote = None
+    i = 0
+    s = command or ""
+    while i < len(s):
+        c = s[i]
+        if quote:
+            buf.append(c)
+            if quote == "'" and c == "'":
+                quote = None
+            elif quote == '"' and c == '"':
+                nslash = 0
+                j = i - 1
+                while j >= 0 and s[j] == chr(92):
+                    nslash += 1
+                    j -= 1
+                if nslash % 2 == 0:
+                    quote = None
+            i += 1
+            continue
+        if c in ("'", '"'):
+            quote = c
+            buf.append(c)
+            i += 1
+            continue
+        if s.startswith("||", i) or s.startswith("&&", i) or s.startswith("$(", i):
+            parts.append("".join(buf))
+            buf = []
+            i += 2
+            continue
+        if c in (";", "|", "`") or c == "\n":
+            parts.append("".join(buf))
+            buf = []
+            i += 1
+            continue
+        buf.append(c)
+        i += 1
+    parts.append("".join(buf))
+    return parts
+
 def segments(command):
     """Split a shell line into simple commands, dropping sudo, env assignments and wrappers."""
     out = []
-    for part in re.split(r"\|\||&&|;|\||\n|`|\$\(", command):
+    for part in split_shell_parts(command):
         part = part.strip().strip(")")
         if not part:
             continue
@@ -109,15 +238,12 @@ def segments(command):
             words = shlex.split(part, posix=True)
         except ValueError:
             words = part.split()
-        while words and (re.match(r"^\w+=", words[0]) or words[0] in ("sudo", "doas", "env", "command", "nohup", "time", "exec", "xargs")):
-            words = words[1:]
-            while words and words[0] in ("-E", "-n", "-r", "-0"):
-                words = words[1:]
-        if words and words[0] in ("bash", "sh", "zsh") and len(words) >= 3 and words[1] == "-c":
-            out.extend(segments(words[2]))
-            continue
+        words, inners, synth = unwrap_command_words(words)
         if words:
             out.append(words)
+        out.extend(synth)
+        for inner in inners:
+            out.extend(segments(inner))
     return out
 
 
@@ -227,6 +353,63 @@ def command_writes_protected(command, rels, cwd=None):
         if "<<" in cmd and re.search(escaped, cmd) and re.search(
                 r"(?:^|[\s|&;])(?:cat|tee)\s.*>\s*['\"]?(?:\./)?" + escaped, cmd):
             return name
+        if re.search(r"(?:^|[\s|&;])dd\b", cmd) and re.search(
+                r"\bof=['\"]?(?:\./)?" + escaped + r"(?:['\"]|\s|$)", cmd):
+            return name
+        # cp, install, rsync, mv, ln: the destination is the last non-option argument
+        if re.search(r"(?:^|[\s|&;])(?:cp|install|rsync|mv|ln)\b", cmd):
+            dest = _copy_destination(cmd)
+            if dest and _dest_is_protected(dest, name):
+                return name
+    return False
+
+
+def _copy_destination(command):
+    """Last non-option argument of cp/install/rsync/mv/ln, skipping option values."""
+    try:
+        words = shlex.split(command, posix=True)
+    except ValueError:
+        words = command.split()
+    opt_with_arg = {"-m", "--mode", "-t", "--target-directory", "--context", "-Z",
+                    "-S", "--suffix", "--preserve", "-p", "--info", "--log-file"}
+    i = 0
+    verb = None
+    while i < len(words):
+        base = os.path.basename(words[i])
+        if base in ("cp", "install", "rsync", "mv", "ln"):
+            verb = base
+            i += 1
+            break
+        i += 1
+    if not verb:
+        return ""
+    args = []
+    while i < len(words):
+        w = words[i]
+        if w in opt_with_arg or (w.startswith("-") and w[1:] in ("m", "t", "S") and not w.startswith("--") and len(w) == 2):
+            i += 2
+            continue
+        if w.startswith("-") and not w.startswith("--") and len(w) > 2 and w[1] in "mtS":
+            # -m644 or -tDIR may be one token; treat as a flag cluster without a dest
+            i += 1
+            continue
+        if w.startswith("-") and w != "-":
+            i += 1
+            continue
+        args.append(w)
+        i += 1
+    return args[-1] if args else ""
+
+
+def _dest_is_protected(dest, name):
+    dest = (dest or "").replace("\\", "/").lstrip("./")
+    name = (name or "").replace("\\", "/").lstrip("./")
+    if not dest or not name:
+        return False
+    if dest == name or dest.endswith("/" + name):
+        return True
+    if os.path.basename(dest) == os.path.basename(name) and os.path.basename(name) == name:
+        return True
     return False
 
 

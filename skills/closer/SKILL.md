@@ -4,7 +4,7 @@ description: Gets a task done start to finish. Writes what done means, plans, wo
 license: MIT (see LICENSE.txt)
 metadata:
   author: Hyder
-  version: "1.2.0"
+  version: "1.3.0"
   homepage: https://github.com/HYDERMAA/closer
 ---
 
@@ -243,7 +243,7 @@ python3 skills/closer/scripts/loop.py preflight --repeats weekly --verify "npm t
 python3 skills/closer/scripts/loop.py budget --rounds 20 --minutes 60 --tokens 200000 --cost 5
 python3 skills/closer/scripts/loop.py tick && loop.py checker-pack
 python3 skills/closer/scripts/loop.py heartbeat     # scheduled re-run: resume from the plan, never init
-python3 skills/closer/scripts/loop.py check && loop.py close done
+python3 skills/closer/scripts/loop.py close        # same as close done; runs checks then closes if the gate passes
 ```
 
 Check commands run in the project root (`--cwd`, or `loop.py cwd`), defaulting to the git root
@@ -267,7 +267,7 @@ Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships t
   the output. It also blocks if a snapshotted test, check script or fixture changed without the
   person's approval. If a budget is used up, it always stops as `stopped: budget` and writes
   `.loop/handover.md`, even if declared checks already pass. A used-up budget never auto-closes.
-  The last remaining round is reserved for closing: stop working and run the done gate now.
+  The last remaining round is reserved for closing: stop working and run `loop.py close` now.
   It lets the stop through after three blocks in a row so it can never trap a session, and when
   there is an open blocker for the person. Check commands run only for loops created on this
   machine. When it blocks, fix the work; do not repeat the same reply.
@@ -282,9 +282,9 @@ Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships t
   Needs you. `CLOSER_GATE=off` or `CLOSER_GUARD=off` turns a gate off for a session.
 
 Without the Closer plugin, the Stop hook will not fire. Before you claim done, run
-`python3 skills/closer/scripts/done_gate.py` yourself (or `loop.py check`) and only continue
-if it lets you through. To turn the hooks on without the plugin, add the same commands to
-`.claude/settings.json`.
+`loop.py close` (same as `close done`; it runs the locked checks and closes as done if
+the gate passes) or `python3 skills/closer/scripts/done_gate.py` / `loop.py check`. To
+turn the hooks on without the plugin, add the same commands to `.claude/settings.json`.
 
 ## 12. Should this be a loop?
 
@@ -300,13 +300,17 @@ run reliable before you schedule anything.
 
 Unattended loops need a cap they cannot talk past: `loop.py budget --rounds 20 --minutes 60
 --tokens 200000 --cost 5`, then `tick` each cycle and `spend` if you know usage. `init` accepts
-the same flags. The last remaining round is reserved for closing: when one round is left, `tick` (and the done
-gate) tell you to stop working and run the done gate now, using the locked checks and tamper
-verification. An explicit `close done` is allowed in that round if the gate passes. When a cap
-is then hit, the loop always closes as `stopped: budget` and writes `.loop/handover.md`,
-even if declared checks already pass. A used-up budget never auto-closes. Do not claim done if it
-stopped on budget. Check commands are fixed at init (`init --check-cmd` or `check-cmd --lock`)
-and cannot be swapped for a weaker command once work has started. To continue, raise the budget and `resume` or `heartbeat`; do not `init` again.
+the same flags. The last remaining round is reserved for closing: when one round is left, `tick`
+(and the done gate) tell you to stop working and run `loop.py close` now, using the locked
+checks and tamper verification. That one command runs the checks and closes as done if the
+gate passes. Do not run `tick` again in that round if your host already ticks after each turn.
+`CLOSER_TICK_HOST=1` makes an unflagged `tick` status-only (the host should use `tick --count`).
+`tick --dedup` ignores a second tick with no new progress. When a cap is then hit, the loop
+always stops as `stopped: budget` and writes `.loop/handover.md`, even if declared checks
+already pass. A used-up budget never auto-closes. Do not claim done if it stopped on budget.
+Check commands are fixed at init (`init --check-cmd` or `check-cmd --lock`) and cannot be
+swapped for a weaker command once work has started. To continue, raise the budget and
+`resume` or `heartbeat`; do not `init` again.
 
 ## 14. Heartbeat: re-run without restarting
 

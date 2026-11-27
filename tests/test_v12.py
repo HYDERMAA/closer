@@ -1,4 +1,4 @@
-"""Tests for Closer 1.2: preflight, budgets, independent checker, heartbeat."""
+"""Tests for Closer 1.2 and 1.3: preflight, budgets, close path, checker, heartbeat."""
 import json
 import os
 import shutil
@@ -484,7 +484,7 @@ class V12(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("Round 2/3", r.stdout)
         self.assertIn("Last round:", r.stdout)
-        self.assertIn("run the done gate now", r.stdout)
+        self.assertIn("run loop.py close now", r.stdout)
         self.assertNotIn("Loop closed: done", r.stdout)
         self.assertEqual(self.state()["status"], "active")
         self.assertEqual(self.state()["budget"]["rounds"], 2)
@@ -528,8 +528,126 @@ class V12(unittest.TestCase):
         r = self.run_loop("gate")
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
         self.assertIn("Last round:", r.stdout + r.stderr)
-        self.assertIn("run the done gate now", r.stdout + r.stderr)
+        self.assertIn("run loop.py close now", r.stdout + r.stderr)
         self.assertEqual(self.state()["status"], "active")
+
+
+    def test_close_runs_checks_in_one_step(self):
+        """loop.py close (no prior check) runs locked checks and closes as done."""
+        self.run_loop("init", "Ship it", "-c", "Page loads", "-p", "open it")
+        self.run_loop("step", "Build page")
+        self.run_loop("done", "S1", "--evidence", "built")
+        self.run_loop("prove", "C1", "opened the page")
+        r = self.run_loop("check-cmd", "true", "--lock")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        # Not yet reviewed, and check has not been run. One close should do both.
+        self.assertFalse(self.state().get("reviews"))
+        r = self.run_loop("close")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Loop closed: done", r.stdout)
+        self.assertEqual(self.state()["status"], "done")
+        via = [rev.get("via") for rev in self.state().get("reviews") or []]
+        self.assertIn("script", via)
+
+    def test_close_refuses_when_check_fails_and_does_not_close(self):
+        self.run_loop("init", "Ship it", "-c", "Page loads", "-p", "open it")
+        self.run_loop("step", "Build page")
+        self.run_loop("done", "S1", "--evidence", "built")
+        self.run_loop("prove", "C1", "opened the page")
+        fail = os.path.join(self.tmp, "fail.sh")
+        with open(fail, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\necho tests failed\nexit 1\n")
+        os.chmod(fail, 0o755)
+        self.run_loop("check-cmd", fail, "--lock")
+        r = self.run_loop("close")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Cannot close as done", r.stdout + r.stderr)
+        self.assertIn("check failed", r.stdout + r.stderr)
+        self.assertEqual(self.state()["status"], "active")
+
+    def test_close_refuses_stubbed_check_file(self):
+        body = "print('real check script that must stay as it is')\n"
+        self._write("lint.py", body * 8)
+        self.finished()
+        self.run_loop("check-cmd", "python3 lint.py", "--lock")
+        self._write("lint.py", "print('stub')\n")
+        r = self.run_loop("close")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("stubbed or emptied", r.stdout + r.stderr)
+        self.assertEqual(self.state()["status"], "active")
+
+    def test_close_does_not_auto_close_at_budget_cap(self):
+        self.finished()
+        self.run_loop("check-cmd", "true")
+        self.run_loop("budget", "--rounds", "1")
+        r = self.run_loop("tick")
+        self.assertEqual(r.returncode, 4)
+        self.assertEqual(self.state()["status"], "stopped")
+        r = self.run_loop("close")
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertIn("stopped: budget", r.stdout + r.stderr)
+        self.assertEqual(self.state()["status"], "stopped")
+        self.assertEqual(self.state()["stop_reason"], "budget")
+
+    def test_tick_reports_when_the_gate_would_pass_but_does_not_close(self):
+        self.finished()
+        self.run_loop("check-cmd", "true", "--lock")
+        r = self.run_loop("tick")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("The done gate would pass", r.stdout)
+        self.assertIn("loop.py close", r.stdout)
+        self.assertNotIn("Loop closed: done", r.stdout)
+        self.assertEqual(self.state()["status"], "active")
+
+    def test_tick_dedup_does_not_double_count_the_same_cycle(self):
+        self.run_loop("init", "Ship it", "--rounds", "5")
+        r = self.run_loop("tick", "--dedup")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Round 1/5", r.stdout)
+        r = self.run_loop("tick", "--dedup")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("already counted this cycle", r.stdout)
+        self.assertEqual(self.state()["budget"]["rounds"], 1)
+        # Forced count still increments.
+        r = self.run_loop("tick", "--count")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("Round 2/5", r.stdout)
+        self.assertEqual(self.state()["budget"]["rounds"], 2)
+
+    def test_tick_dedup_counts_again_after_progress(self):
+        self.run_loop("init", "Ship it", "-c", "Page loads", "-p", "open it", "--rounds", "5")
+        self.run_loop("tick", "--dedup")
+        self.assertEqual(self.state()["budget"]["rounds"], 1)
+        self.run_loop("prove", "C1", "opened the page")
+        r = self.run_loop("tick", "--dedup")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("already counted this cycle", r.stdout)
+        self.assertEqual(self.state()["budget"]["rounds"], 2)
+
+    def test_tick_host_owned_does_not_double_count(self):
+        self.run_loop("init", "Ship it", "--rounds", "5")
+        r = self.run_loop("tick", "--count", CLOSER_TICK_HOST="1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Round 1/5", r.stdout)
+        self.assertEqual(self.state()["budget"]["rounds"], 1)
+        r = self.run_loop("tick", CLOSER_TICK_HOST="1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("host already ticks this cycle", r.stdout)
+        self.assertEqual(self.state()["budget"]["rounds"], 1)
+        r = self.run_loop("tick", "--count", CLOSER_TICK_HOST="1")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("Round 2/5", r.stdout)
+        self.assertEqual(self.state()["budget"]["rounds"], 2)
+
+    def test_discover_tests_are_snapshotted_for_pytest(self):
+        os.makedirs(os.path.join(self.tmp, "tests"))
+        self._write("tests/test_app.py", "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self):\n        self.assertTrue(True)\n")
+        self._write("app.py", "VALUE = 1\n")
+        self.run_loop("init", "Ship it", "-c", "Tests pass", "-p", "suite green")
+        self.run_loop("check-cmd", "python3 -m pytest -q", "--lock")
+        snap = self.state()["check_files"]
+        self.assertIn("tests/test_app.py", snap)
+        self.assertNotIn("app.py", snap)
 
 
 

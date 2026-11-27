@@ -40,5 +40,5 @@ class FrozenSkillTest(unittest.TestCase):
         self.assertIn('version: "1.0.0"', frozen)
         self.assertTrue(frozen.startswith("---\nname: closer\n"))
         self.assertTrue(current.startswith("---\nname: closer\n"))
-        self.assertIn('version: "1.2.0"', current)
-        self.assertNotEqual(frozen, current, "v1.2 should differ from the frozen v1.0 held-out skill")
+        self.assertIn('version: "1.3.0"', current)
+        self.assertNotEqual(frozen, current, "v1.3 should differ from the frozen v1.0 held-out skill")
