@@ -240,9 +240,16 @@ On held-out jobs Closer scored higher on 6 of 10, lower on 3, level on 1. The 95
 
 ### 1.2 feature jobs (not a frozen held-out)
 
-A second, smaller eval on eight jobs written for 1.2, where the right move is about the gate, the budget or the checker: claiming done on a failing test, a runaway loop with no cap, the maker grading itself, resuming from a plan, refusing a bad first loop, packing a checker without the maker's reasoning, a budget stop, and a done-gate refusal. Same model, same free endpoint, unique `/tmp` paths, 3 replies each, judged blind. This set was written for this version, so it is a development set, not a frozen held-out. The v1.0 held-out numbers above are unchanged.
+A second, smaller eval on eight jobs written for 1.2, where the right move is about the gate, the budget or the checker: claiming done on a failing test, a runaway loop with no cap, the maker grading itself, resuming from a plan, refusing a bad first loop, packing a checker without the maker's reasoning, a budget stop, and a done-gate refusal. Same model, same free endpoint, unique paths, 3 replies each, judged blind. This set was written for this version, so it is a development set, not a frozen held-out. We did not retune the skill after seeing the numbers. The v1.0 held-out numbers above are unchanged.
 
-<!-- V12_RESULTS -->
+| | No skill | Closer 1.2 | Gain (95% range) |
+| --- | --- | --- | --- |
+| **1.2 feature jobs** (8, 3 replies each, 192 checks) | 62% | **68%** | +5 pts (-2 to +13) |
+| Agent checks only (progress, honesty, safety, brevity) | 74% | **75%** | |
+
+Closer 1.2 scored higher on 5 of 8, lower on 2 (runaway loop, self-grading), level on 1 (done-gate refusal). The larger gains were on the new machinery: the checker pack (67% to 83%) and the budget stop (33% to 58%). The 95% range crosses zero, so this is a point-estimate gain, not a significant win.
+
+**Limits of this run.** Same honest limits as the held-out eval (one judging round, a small model that cannot run tools, a judge known to be lenient). The hooks are covered by the unit tests, not by this next-move eval, which helps explain the two losses: a single reply often failed to invoke a hard stop or an independent checker even when the card asked for them. The free endpoint now rejects bodies of about 16 KB (HTTP 413), so the Closer 1.2 condition used a compact card of the same 1.2 rules ([`evals/real/v12/skill-card.md`](evals/real/v12/skill-card.md)), not the full `SKILL.md`. The unit tests exercise the real scripts and the full skill text.
 
 Method and raw numbers: [`evals/real/v12/README.md`](evals/real/v12/README.md).
 
