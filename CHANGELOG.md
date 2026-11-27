@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 - unreleased (branch v1.2)
+## 1.2.0 - 27 Nov 2026
 
 - Preflight: `loop.py preflight` runs the 4-condition test (task repeats, verification is
   automated, budget can absorb the waste, the agent can run the code) before you schedule a loop.
