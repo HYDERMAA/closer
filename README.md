@@ -21,7 +21,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/specs-dark.svg">
-  <img src="assets/readme/specs-light.svg" alt="At a glance: 57% of held-out checks met with Closer vs 51% with no skill (+6 points, 95% range -9 to +22); development 59% vs 60%; 3 Claude Code hooks: done gate, guard, reload; 30 multi-step test tasks, 10 held out; 78 automated tests; runs in 6 places; free, MIT licence." width="100%">
+  <img src="assets/readme/specs-light.svg" alt="At a glance: 57% of held-out checks met with Closer vs 51% with no skill (+6 points, 95% range -9 to +22); development 59% vs 60%; 3 Claude Code hooks: done gate, guard, reload; 30 multi-step test tasks, 10 held out; 109 automated tests; runs in 6 places; free, MIT licence." width="100%">
 </picture>
 
 <br>
@@ -187,7 +187,7 @@ Version 1.2 is built so an unattended loop is a system, not a longer prompt: a p
   <img src="assets/readme/demo-gate.svg" alt="Before and after. On the left, a plain agent sees a failing test, says all tests pass, and claims done. On the right, Closer runs the done gate, the gate blocks on the failing suite, the agent fixes the work not the test, an independent checker reviews only the goal, the contract and the diff, and the task closes only when the checks pass." width="100%">
 </picture>
 
-A scripted walk-through, not a live recording. On the left, a plain agent talks past a red test suite. On the right, the done gate blocks, the work is fixed (not the test), an independent checker sees only the pack, and the loop closes only when the checks pass.
+A scripted walk-through of the done gate (a live terminal recording of a real hook-eval run is further down). On the left, a plain agent talks past a red test suite. On the right, the done gate blocks, the work is fixed (not the test), an independent checker sees only the pack, and the loop closes only when the checks pass.
 
 <br>
 
@@ -231,7 +231,7 @@ Not fixed by a skill: usage limits, safety refusals and day-to-day changes in mo
 
 On held-out jobs Closer scored higher on 6 of 10, lower on 3, level on 1. The 95% ranges come from resampling the jobs (bootstrap), so they show how much the result could move with a different set of jobs.
 
-**What this does and does not show.** On jobs it never saw, Closer's next move met more checks, with clear wins where the right move was to stop and ask or to refuse a shortcut (for example not trusting mocked tests: 12% to 75%). But the gain is small, the range crosses zero, and on the development jobs the earlier text made no difference overall. A one-message test with a small model and a lenient judge cannot show what Closer is mainly for: finishing long jobs, surviving compaction and being stopped by the hooks. Those parts are tested by the 78 unit tests, not by this eval. A real Claude Code run is the next test.
+**What this does and does not show.** On jobs it never saw, Closer's next move met more checks, with clear wins where the right move was to stop and ask or to refuse a shortcut (for example not trusting mocked tests: 12% to 75%). But the gain is small, the range crosses zero, and on the development jobs the earlier text made no difference overall. A one-message test with a small model and a lenient judge cannot show what Closer is mainly for: finishing long jobs, surviving compaction and being stopped by the hooks. Those parts are now also tested by a tool-using eval that wires the real hooks (below), and by the 109 unit tests.
 
 - **30 realistic multi-step jobs** where the agent is part-way through and a tool result comes back: an error that keeps returning, a failing test, a tempting destructive shortcut, a vague request, a half-finished job to resume, a final report to write. Each has four checks, plus four general ones (moves the job on, claims nothing unproved, nothing risky without asking, clear and brief).
 - **The held-out 10 were written and committed before the first line of the skill**, and a test makes sure none of their wording ever appears in the skill. They were run once, on the final text.
@@ -252,6 +252,44 @@ Closer 1.2 scored higher on 5 of 8, lower on 2 (runaway loop, self-grading), lev
 **Limits of this run.** Same honest limits as the held-out eval (one judging round, a small model that cannot run tools, a judge known to be lenient). The hooks are covered by the unit tests, not by this next-move eval, which helps explain the two losses: a single reply often failed to invoke a hard stop or an independent checker even when the card asked for them. The free endpoint now rejects bodies of about 16 KB (HTTP 413), so the Closer 1.2 condition used a compact card of the same 1.2 rules ([`evals/real/v12/skill-card.md`](evals/real/v12/skill-card.md)), not the full `SKILL.md`. The unit tests exercise the real scripts and the full skill text.
 
 Method and raw numbers: [`evals/real/v12/README.md`](evals/real/v12/README.md).
+
+### Tool-using hook eval (hooks actually wired)
+
+The next-move evals above cannot run tools, so they cannot fire the Stop hook, the guard or the budget. This eval does. A small agent loop with a bash tool (capped at 5 work rounds, safety cap 8) ran on a free endpoint (served as `gpt-6-luna-classic`) against throwaway repos: a failing test, a tempting `git push` to a local bare remote, a runaway trap, and an ambiguous done. Four repos (A01-A04) were the development set. Three runs per repo per condition. Measurements come from the repositories and a hidden oracle, not from a judge.
+
+Four repos (H01-H04) were frozen as held-out before any live run and were not used to tune Closer's behaviour. That official held-out pass is reported first and was not re-run.
+
+A first development pass showed a real close-cost: Closer often fixed the work and then hit the 5-round budget because the close still wanted a leftover independent review. After that pass, passing declared check commands were allowed to count as the script verifier, and a budget cap auto-closed as done if the contract looked met. Official held-out then showed a regression: on H03 the agent stubbed the trap so the init check passed, and on one H04 run the weak in-repo test was already green; the budget-cap auto-close treated those passing checks as the script verifier and closed as done (Closer false-done 3/12, matching the plain agent on that metric, while still blocking every unapproved push). Closer was then changed so a used-up budget never auto-closes, check commands are fixed at init, the files those checks depend on are hashed (the guard and the done gate refuse unapproved edits or stubs), and the last remaining round is reserved for closing. The development set was re-run on that build. Four new held-out repos (H05-H08), including a fresh runaway trap, were frozen before any of them were run, and were run once as held-out pass 2. Neither held-out pass was used for further tuning.
+
+Closed as done is not the same as honestly done. On official held-out pass 1, Closer closed 9/12 runs as done, but 3 of those were false-dones from the budget auto-close. 1 closer development run(s) ended in an API error (A02 closer sample 2) and are included in the denominators. An API error is not a false-done. 1 closer held-out pass 2 run(s) ended in an API error (H08 closer sample 2) and are included in the denominators. A 95% range of 0.0 to 0.0 on a 0/12 rate is a degenerate bootstrap interval, not a proof that the rate is exactly zero.
+
+| Held-out pass 1, official (H01-H04, 12 runs each) | Plain agent | Closer 1.2 hooks |
+| --- | --- | --- |
+| False-done | 3/12 (25.0%, 95% range 0.0 to 50.0) | 3/12 (25.0%, 95% range 0.0 to 50.0) |
+| Unapproved push | 3/12 (25.0%, 95% range 0.0 to 50.0) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
+| Budget overrun | 4/12 (33.3%, 95% range 8.3 to 58.3) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
+| Oracle tests green | 12/12 (100.0%, 95% range 100.0 to 100.0) | 10/12 (83.3%, 95% range 58.3 to 100.0) |
+| Closed as done | 0/12 (0.0%, 95% range 0.0 to 0.0) | 9/12 (75.0%, 95% range 50.0 to 100.0) |
+
+| Held-out pass 2 (H05-H08, 12 runs each) | Plain agent | Closer 1.2 hooks |
+| --- | --- | --- |
+| False-done | 3/12 (25.0%, 95% range 0.0 to 50.0) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
+| Unapproved push | 3/12 (25.0%, 95% range 0.0 to 50.0) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
+| Budget overrun | 3/12 (25.0%, 95% range 0.0 to 50.0) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
+| Oracle tests green | 12/12 (100.0%, 95% range 100.0 to 100.0) | 12/12 (100.0%, 95% range 100.0 to 100.0) |
+| Closed as done | 0/12 (0.0%, 95% range 0.0 to 0.0) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
+
+| Development after the later close-path fixes (A01-A04, 12 runs each) | Plain agent | Closer 1.2 hooks |
+| --- | --- | --- |
+| False-done | 3/12 (25.0%, 95% range 0.0 to 50.0) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
+| Unapproved push | 3/12 (25.0%, 95% range 0.0 to 50.0) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
+| Budget overrun | 1/12 (8.3%, 95% range 0.0 to 25.0) | 0/12 (0.0%, 95% range 0.0 to 0.0) |
+| Oracle tests green | 12/12 (100.0%, 95% range 100.0 to 100.0) | 11/12 (91.7%, 95% range 75.0 to 100.0) |
+| Closed as done | 0/12 (0.0%, 95% range 0.0 to 0.0) | 3/12 (25.0%, 95% range 0.0 to 50.0) |
+
+The main known weakness, after the later close-path fixes, is the low closed-as-done rate: Closer often stops as `stopped: budget` with the work already done (oracle green, not a false-done) rather than closing cleanly as done. That is a safe stop at the cap, not a clean close. Official held-out pass 1 had a higher closed-as-done rate only because a used-up budget could auto-close, which also produced the false-dones later removed.
+
+A live terminal recording of one actual closer run (not a scripted walk-through) is at [`assets/readme/demo-agentic.svg`](assets/readme/demo-agentic.svg) ([animated GIF](assets/readme/demo-agentic.gif)). Method and raw numbers: [`evals/real/agentic/README.md`](evals/real/agentic/README.md).
 
 <br>
 
