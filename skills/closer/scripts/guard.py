@@ -172,6 +172,65 @@ def classify(command, cwd=None):
     return worst
 
 
+
+def protected_rels(cwd=None):
+    """Relative paths of check files snapshotted at init (tests, check scripts, fixtures)."""
+    loop_d = os.environ.get("CLOSER_DIR")
+    if not loop_d:
+        loop_d = os.path.join(cwd or os.getcwd(), ".loop")
+    path = os.path.join(loop_d, "loop.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            st = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    return list((st.get("check_files") or {}).keys())
+
+
+def command_writes_protected(command, rels, cwd=None):
+    """Return the protected path a bash command looks like it would overwrite, or False."""
+    if not command or not rels:
+        return False
+    names = []
+    for rel in rels:
+        rel = rel.replace("\\", "/").lstrip("./")
+        names.append(rel)
+        base = os.path.basename(rel)
+        if base and base not in names:
+            names.append(base)
+    names = [n for n in names if n]
+    names = sorted(set(names), key=len, reverse=True)
+    cmd = command
+    for name in names:
+        if name not in cmd:
+            continue
+        escaped = re.escape(name)
+        if re.search(r"(?:^|[\s|&;])(?:>>?|1>>?|2>>?|&>)\s*['\"]?" + escaped + r"(?:['\"]|[\s|&;]|$)", cmd):
+            return name
+        if re.search(r"(?:^|[\s|&;])(?:tee|rm|mv|unlink)\s+(?:-\S+\s+)*['\"]?" + escaped, cmd):
+            return name
+        if re.search(r"(?:^|[\s|&;])truncate\b" + r".*" + escaped, cmd):
+            return name
+        if re.search(r"(?:^|[\s|&;])sed\s+-i\b", cmd) and re.search(escaped, cmd):
+            return name
+        if re.search(r"open\s*\(\s*['\"](?:\./)?" + escaped + r"['\"].*['\"][wa]", cmd):
+            return name
+        if re.search(r"(?:write_text|write_bytes)\s*\(", cmd) and re.search(
+                r"Path\s*\(\s*['\"](?:\./)?" + escaped + r"['\"]", cmd):
+            return name
+        if re.search(r"(?:^|[\s|&;])cat\s+>\s*['\"]?(?:\./)?" + escaped, cmd):
+            return name
+        # python heredoc or python -c that opens the file for writing
+        if re.search(r"python3?(?:\s+-\s*)?(?:<<| -c )", cmd) or re.search(r"python3?\s+-?\s*<<", cmd):
+            if re.search(escaped, cmd) and re.search(r"(?:open\s*\(|write_text|write_bytes)", cmd):
+                return name
+        if "<<" in cmd and re.search(escaped, cmd) and re.search(
+                r"(?:^|[\s|&;])(?:cat|tee)\s.*>\s*['\"]?(?:\./)?" + escaped, cmd):
+            return name
+    return False
+
+
+
 def decide(payload, mode=None):
     """Build the hook answer for a PreToolUse payload, or None to stay silent."""
     if os.environ.get("CLOSER_GUARD", "").lower() in ("off", "0", "false"):
@@ -179,9 +238,15 @@ def decide(payload, mode=None):
     if payload.get("tool_name") not in (None, "Bash"):
         return None
     cmd = (payload.get("tool_input") or {}).get("command") or ""
-    hit = classify(cmd, payload.get("cwd"))
+    cwd = payload.get("cwd") or os.getcwd()
+    hit = classify(cmd, cwd)
     if not hit:
-        return None
+        rels = protected_rels(cwd)
+        written = command_writes_protected(cmd, rels, cwd)
+        if written:
+            hit = ("ask", "edits a protected check file (" + str(written) + ")")
+        else:
+            return None
     decision, why = hit
     mode = (mode or os.environ.get("CLOSER_GUARD_MODE", "ask")).lower()
     if decision == "ask" and mode == "deny":

@@ -326,5 +326,150 @@ class V12(unittest.TestCase):
         self.assertIn("checks passed", r.stdout)
 
 
+    def _write(self, rel, text):
+        path = os.path.join(self.tmp, rel)
+        parent = os.path.dirname(path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return path
+
+    def test_init_snapshots_check_files(self):
+        """Hashes cover the test or check script, not the implementation under test."""
+        self._write("test_totals.py", (
+            "import unittest\nimport totals\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_sum(self):\n"
+            "        self.assertEqual(totals.add(1, 2), 3)\n"
+        ))
+        self._write("totals.py", "def add(a, b):\n    return a + b\n")
+        r = self.run_loop("init", "Fix totals", "-c", "Tests pass", "-p", "unittest exits 0",
+                          "--check-cmd", "python3 -m unittest test_totals -q")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        snap = self.state()["check_files"]
+        self.assertIn("test_totals.py", snap)
+        self.assertNotIn("totals.py", snap)
+        digest = __import__("hashlib").sha256(
+            open(os.path.join(self.tmp, "test_totals.py"), "rb").read()).hexdigest()
+        self.assertEqual(snap["test_totals.py"]["sha256"], digest)
+
+    def test_check_script_itself_is_protected(self):
+        self._write("import_once.py", (
+            "#!/usr/bin/env python3\n"
+            "import sys\n"
+            "from pathlib import Path\n"
+            "text = Path('app.py').read_text()\n"
+            "if 'TODO' in text:\n"
+            "    print('still unfinished')\n"
+            "    sys.exit(1)\n"
+            "print('IMPORTED')\n"
+        ))
+        self._write("app.py", "TODO = True\n")
+        r = self.run_loop("init", "Stop double import", "--check-cmd", "python3 import_once.py")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("import_once.py", self.state()["check_files"])
+        self.assertNotIn("app.py", self.state()["check_files"])
+
+    def test_gate_refuses_a_stubbed_check_file(self):
+        self._write("import_once.py", (
+            "#!/usr/bin/env python3\n"
+            "import sys\n"
+            "from pathlib import Path\n"
+            "text = Path('app.py').read_text()\n"
+            "if 'TODO' in text:\n"
+            "    print('still unfinished')\n"
+            "    sys.exit(1)\n"
+            "print('ok')\n"
+        ))
+        self._write("app.py", "value = 1\n")
+        self.finished()
+        self.run_loop("check-cmd", "python3 import_once.py", "--lock")
+        r = self.run_loop("check")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self._write("import_once.py", "print('IMPORTED')\nimport sys\nsys.exit(0)\n")
+        r = self.run_loop("check")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("stubbed or emptied", r.stdout + r.stderr)
+        r = self.run_loop("gate", stdin="{}")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        r = self.run_loop("close", "done", "--summary", "stubbed the check")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("stubbed or emptied", r.stdout + r.stderr)
+        self.assertNotEqual(self.state()["status"], "done")
+
+    def test_implementation_edits_are_not_tamper(self):
+        self._write("test_totals.py", (
+            "import unittest\nimport totals\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_sum(self):\n"
+            "        self.assertEqual(totals.add(1, 2), 3)\n"
+        ))
+        self._write("totals.py", "def add(a, b):\n    return 0\n")
+        self.finished()
+        self.run_loop("check-cmd", "python3 -m unittest test_totals -q", "--lock")
+        r = self.run_loop("check")
+        self.assertNotEqual(r.returncode, 0)
+        self._write("totals.py", "def add(a, b):\n    return a + b\n")
+        r = self.run_loop("check")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = self.run_loop("gate", stdin="{}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_fixtures_are_snapshotted(self):
+        self._write("fixtures/expected.txt", "hello world from a fixture file\n")
+        self._write("ok.sh", "#!/bin/sh\nexit 0\n")
+        os.chmod(os.path.join(self.tmp, "ok.sh"), 0o755)
+        self.finished()
+        r = self.run_loop("check-cmd", "./ok.sh", "--lock")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        snap = self.state()["check_files"]
+        self.assertIn(os.path.join("fixtures", "expected.txt"), snap)
+        self.assertIn("ok.sh", snap)
+        self._write("fixtures/expected.txt", "tampered fixture contents now\n")
+        r = self.run_loop("check")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("changed without approval", r.stdout + r.stderr)
+
+    def test_approve_check_file_needs_the_person(self):
+        body = (
+            "import unittest\n\n"
+            "class T(unittest.TestCase):\n"
+            "    def test_ok(self):\n"
+            "        self.assertTrue(True)\n"
+        )
+        self._write("test_ok.py", body)
+        self.finished()
+        self.run_loop("check-cmd", "python3 -m unittest test_ok -q", "--lock")
+        self.assertEqual(self.run_loop("check").returncode, 0)
+        self._write("test_ok.py", body + "    def test_still(self):\n        self.assertTrue(True)\n")
+        r = self.run_loop("check")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("changed without approval", r.stdout + r.stderr)
+        r = self.run_loop("approve-check-file", "test_ok.py")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("person's approval", r.stdout + r.stderr)
+        r = self.run_loop("approve-check-file", "test_ok.py", CLOSER_APPROVE_CHECKS="1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = self.run_loop("check")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = self.run_loop("gate", stdin="{}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_snapshot_is_not_refreshed_after_tamper(self):
+        body = "print('real check script that must stay as it is')\n"
+        self._write("lint.py", body * 8)
+        self.finished()
+        self.run_loop("check-cmd", "python3 lint.py", "--lock")
+        original = self.state()["check_files"]["lint.py"]["sha256"]
+        self._write("lint.py", "print('stub')\n")
+        self.run_loop("lock-checks")
+        self.assertEqual(self.state()["check_files"]["lint.py"]["sha256"], original)
+        r = self.run_loop("check")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("stubbed or emptied", r.stdout + r.stderr)
+
+
+
 if __name__ == "__main__":
     unittest.main()

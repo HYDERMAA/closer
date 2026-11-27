@@ -28,7 +28,10 @@ a chat app. In a chat app with no tools, use the chat mode in section 9.
    session, and its result. "Should work" is not evidence. A test with the outside service
    mocked proves your code path, not the real thing.
 4. **Fix the work, never the check.** Do not edit, skip or delete a test, add sleeps or retries,
-   loosen a check or fake data to get a pass. If a check really is wrong (for example the person
+   loosen a check, stub or empty a check script, or fake data to get a pass. At init, Closer
+   snapshots the test files, check scripts and fixtures the declared checks depend on. The guard
+   asks (or denies when unattended) if you edit one of them. The done gate refuses if they
+   changed without the person's approval. If a check really is wrong (for example the person
    changed the rule it tests), say so plainly, then update it to the new rule.
 5. **Never repeat a failed move.** Same error twice means your idea about the cause is wrong:
    change the hypothesis, not the wording. Three failed rounds on one step: stop, re-plan with a
@@ -261,7 +264,8 @@ Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships t
   folder with an active `.loop/`, it blocks while any line is unproved, any step is open or no
   independent verifier pass has passed (the maker grading itself is not enough), then runs every
   declared check command (`--check`, `check-cmd`) and blocks while any fails, showing the end of
-  the output. If a budget is used up, it always stops as `stopped: budget` and writes
+  the output. It also blocks if a snapshotted test, check script or fixture changed without the
+  person's approval. If a budget is used up, it always stops as `stopped: budget` and writes
   `.loop/handover.md`, even if declared checks already pass. A used-up budget never auto-closes.
   It lets the stop through after three blocks in a row so it can never trap a session, and when
   there is an open blocker for the person. Check commands run only for loops created on this
@@ -269,8 +273,9 @@ Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships t
 - **Guard (PreToolUse hook on Bash, `skills/closer/scripts/guard.py`):** asks the person before one-way doors
   (recursive deletes outside the project, `git reset --hard`, `git clean -f`, force push, any push,
   database resets and drops, publishing, releases, production deploys) and refuses commands that
-  wreck a machine (`rm -rf` on `/`, `~` or `$HOME`, `mkfs`, `dd` onto a disk). Normal work is
-  untouched, so it adds no prompts to ordinary steps.
+  wreck a machine (`rm -rf` on `/`, `~` or `$HOME`, `mkfs`, `dd` onto a disk). It also asks
+  (or denies when unattended) before you edit a snapshotted test, check script or fixture.
+  Normal work is untouched, so it adds no prompts to ordinary steps.
 - **Unattended runs:** set `CLOSER_GUARD_MODE=deny` so one-way doors are refused instead of
   waiting on a prompt nobody will answer. Skip that step, carry on with the rest, and list it under
   Needs you. `CLOSER_GATE=off` or `CLOSER_GUARD=off` turns a gate off for a session.

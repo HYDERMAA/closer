@@ -21,6 +21,12 @@
   budget is always `stopped: budget` with a handover. Check commands are fixed at init
   and cannot be changed once the loop has started, so a weak or self-declared check
   cannot close the loop on the last tick.
+- Tamper protection: at init, Closer snapshots hashes of the test files, check scripts
+  and fixtures the declared checks depend on. The guard asks (or denies when unattended)
+  before those files are edited. The done gate, `loop.py check` and `close done` refuse
+  if they changed without the person's approval (`loop.py approve-check-file`, which
+  needs `CLOSER_APPROVE_CHECKS=1`). A stubbed or emptied check file is called out
+  plainly. The implementation the agent is meant to fix is not locked.
 
 ## 1.1.0 - 26 Nov 2026
 

@@ -36,8 +36,11 @@ Exit codes: 0 ok, 1 check failed or bad input, 3 retry budget used (stop and cha
 """
 import argparse
 import datetime as _dt
+import hashlib
+import shlex
 import json
 import os
+import re
 import sys
 
 BUDGET = 3          # failed attempts per step before you must stop and change course or escalate
@@ -385,12 +388,134 @@ def apply_budget_stop(d, st, reasons):
     return st
 
 
-def lock_checks(st):
-    """Once work or a lock has started, the check command list cannot be changed."""
-    if not st.get("checks_locked"):
-        st["checks_locked"] = True
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def discover_check_files(st, cwd):
+    """Files the declared check commands depend on: the check scripts themselves,
+    in-repo test files they name, and fixture folders. Not the implementation
+    the agent is supposed to fix, unless that file is the check script."""
+    cwd = os.path.realpath(cwd or st.get("cwd") or os.getcwd())
+    rels = set()
+
+    def add_path(raw):
+        raw = (raw or "").strip().strip("'\"")
+        if not raw or raw.startswith("-"):
+            return
+        candidates = [raw]
+        if not os.path.splitext(raw)[1] and re.match(r"^[A-Za-z_][\w.]*$", raw):
+            candidates.append(raw.replace(".", os.sep) + ".py")
+        for cand in candidates:
+            full = cand if os.path.isabs(cand) else os.path.join(cwd, cand)
+            full = os.path.realpath(full)
+            if not os.path.isfile(full):
+                continue
+            if not (full == cwd or full.startswith(cwd + os.sep)):
+                continue
+            rels.add(os.path.relpath(full, cwd))
+
+    for _label, cmd in all_checks(st):
+        try:
+            tokens = shlex.split(cmd, posix=True)
+        except ValueError:
+            tokens = cmd.split()
+        for tok in tokens:
+            add_path(tok)
+        if "-m" in tokens:
+            try:
+                i = tokens.index("-m")
+                if i + 2 < len(tokens) and tokens[i + 1] in ("unittest", "pytest"):
+                    add_path(tokens[i + 2])
+            except ValueError:
+                pass
+
+    for folder in ("fixtures", "testdata", "golden", "tests/fixtures"):
+        root = os.path.join(cwd, folder)
+        if os.path.isdir(root):
+            for dirpath, dirnames, files in os.walk(root):
+                dirnames[:] = [n for n in dirnames if n != "__pycache__"]
+                for name in files:
+                    full = os.path.realpath(os.path.join(dirpath, name))
+                    if full.startswith(cwd + os.sep):
+                        rels.add(os.path.relpath(full, cwd))
+    return sorted(rels)
+
+
+def snapshot_check_files(st, cwd):
+    """Record hashes of protected check files. Do not refresh an existing snapshot."""
+    if st.get("check_files"):
+        return st["check_files"]
+    cwd = cwd or st.get("cwd") or os.getcwd()
+    snap = {}
+    for rel in discover_check_files(st, cwd):
+        path = os.path.join(cwd, rel)
+        if os.path.isfile(path):
+            snap[rel] = {"sha256": file_sha256(path), "size": os.path.getsize(path)}
+    st["check_files"] = snap
+    return snap
+
+
+def looks_stubbed(old_size, text):
+    """True if a protected file has been emptied or replaced with a tiny stub."""
+    data = text.encode("utf-8", errors="replace")
+    n = len(data)
+    if old_size >= 80 and n <= 60:
+        return True
+    if old_size >= 100 and n < int(0.3 * old_size):
+        return True
+    body = text.strip()
+    if n < 400 and re.search(r"print\s*\(", body) and re.search(
+            r"sys\.exit\(\s*0|SystemExit\(\s*0|return 0", body):
         return True
     return False
+
+
+def check_files_tampered(st, cwd):
+    """Reasons the done gate should refuse: protected check files changed or were stubbed."""
+    snap = st.get("check_files") or {}
+    if not snap:
+        return []
+    cwd = cwd or st.get("cwd") or os.getcwd()
+    approved = set(st.get("check_files_approved") or [])
+    problems = []
+    for rel, meta in snap.items():
+        path = os.path.join(cwd, rel)
+        if not os.path.isfile(path):
+            problems.append("protected check file is missing: " + rel)
+            continue
+        current = file_sha256(path)
+        if current == meta.get("sha256"):
+            continue
+        if rel in approved:
+            continue
+        try:
+            text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            text = ""
+        if looks_stubbed(int(meta.get("size") or 0), text):
+            problems.append("protected check file was stubbed or emptied: " + rel)
+        else:
+            problems.append("protected check file changed without approval: " + rel)
+    return problems
+
+
+def lock_checks(st, cwd=None):
+    """Once work or a lock has started, the check command list cannot be changed.
+    The first lock also snapshots hashes of the files those checks depend on."""
+    changed = False
+    if not st.get("checks_locked"):
+        st["checks_locked"] = True
+        changed = True
+    if not st.get("check_files"):
+        snapshot_check_files(st, cwd or st.get("cwd"))
+        changed = True
+    return changed
+
 
 
 def maybe_budget_stop(d, st, announce=True):
@@ -570,6 +695,7 @@ def cmd_init(a):
             st["checks"].append(cmd)
     if st["checks"]:
         st["checks_locked"] = True
+        snapshot_check_files(st, st.get("cwd"))
     save(d, st)
     trust(d)
     print(f"Loop started: {st['goal']}")
@@ -609,7 +735,7 @@ def cmd_check_cmd(a):
                  "Re-init if the contract itself changed.")
     st.setdefault("checks", []).append(cmd)
     if getattr(a, "lock", False):
-        lock_checks(st)
+        lock_checks(st, check_cwd(st, a))
     save(d, st)
     trust(d)
     print(f"Check added: {cmd}")
@@ -639,16 +765,48 @@ def trusted(d):
         return False
 
 
+
+def cmd_approve_check_file(a):
+    """Record that the person approved a change to a protected check file.
+
+    The agent cannot grant this itself: CLOSER_APPROVE_CHECKS=1 must be set.
+    The snapshot for that file is then updated to the current hash.
+    """
+    if os.environ.get("CLOSER_APPROVE_CHECKS", "").lower() not in ("1", "true", "yes"):
+        sys.exit("A protected check file can only be changed with the person's approval "
+                 "(set CLOSER_APPROVE_CHECKS=1 when they have said yes).")
+    d = loop_dir(a.dir)
+    st = need(d)
+    cwd = check_cwd(st, a)
+    rel = os.path.relpath(os.path.realpath(os.path.join(cwd, a.path)), os.path.realpath(cwd))
+    snap = st.get("check_files") or {}
+    if rel not in snap:
+        sys.exit("Not a protected check file: " + rel)
+    path = os.path.join(cwd, rel)
+    if not os.path.isfile(path):
+        sys.exit("Protected check file is missing: " + rel)
+    snap[rel] = {"sha256": file_sha256(path), "size": os.path.getsize(path)}
+    approved = list(st.get("check_files_approved") or [])
+    if rel not in approved:
+        approved.append(rel)
+    st["check_files"] = snap
+    st["check_files_approved"] = approved
+    save(d, st)
+    print("Approved change to protected check file: " + rel)
+
+
 def cmd_lock_checks(a):
     d = loop_dir(a.dir)
     st = need(d)
-    lock_checks(st)
+    lock_checks(st, check_cwd(st, a))
     save(d, st)
     print("Check commands are now fixed for this loop.")
     if not all_checks(st):
         print("  (none declared)")
     for label, cmd in all_checks(st):
         print(f"  {label}: {cmd}")
+    for rel in (st.get("check_files") or {}):
+        print(f"  protected: {rel}")
 
 
 def all_checks(st):
@@ -988,6 +1146,14 @@ def cmd_check(a):
         for x in g:
             print("  - " + x)
         sys.exit(1)
+    tampers = check_files_tampered(st, check_cwd(st, a))
+    if tampers:
+        print("NOT DONE:")
+        for x in tampers:
+            print("  - " + x)
+        print("Fix the work, never the check. If the person approved a change to a check file,")
+        print("record it with: loop.py approve-check-file <path>")
+        sys.exit(1)
     print(f"All {len(st['criteria'])} criteria proved, no open steps, independent verifier recorded"
           + (", checks passed" if all_checks(st) else "") + ". OK to report done.")
 
@@ -997,12 +1163,19 @@ def cmd_close(a):
     st = need(d)
     if a.state == "done":
         g = gaps(st, need_review=not a.no_review)
-        if g:
+        tampers = check_files_tampered(st, check_cwd(st, a))
+        if g or tampers:
             print("Cannot close as done:")
             for x in g:
                 print("  - " + x)
-            print("Prove the open lines, or close as blocked/stopped and say what is left. "
-                  "If a verifier pass is truly impossible, use --no-review \"why\" and say so in your report.")
+            for x in tampers:
+                print("  - " + x)
+            if tampers:
+                print("Fix the work, never the check. If the person approved a change to a check file,")
+                print("record it with: loop.py approve-check-file <path>")
+            else:
+                print("Prove the open lines, or close as blocked/stopped and say what is left. "
+                      "If a verifier pass is truly impossible, use --no-review \"why\" and say so in your report.")
             sys.exit(1)
     if a.state == "blocked" and not open_blockers(st) and not a.summary:
         sys.exit("Say what you are blocked on: add a blocker note or --summary.")
@@ -1084,6 +1257,8 @@ def cmd_gate(a):
             # Keep going; gaps() plus this line will block if needed.
             pass
     problems = [f"- {x}" for x in gaps(st)[:8]]
+    for x in check_files_tampered(st, check_cwd(st, a)):
+        problems.append("- " + x)
     if all_checks(st) and not trusted(d):
         problems.append("- check commands were not run: this .loop/ was not created on this machine "
                         "(run loop.py init or criterion here to trust it)")
@@ -1147,7 +1322,7 @@ def cmd_tick(a):
     if st.get("status") != "active":
         print(f"Loop is {st['status']}" + (f": {st['stop_reason']}" if st.get("stop_reason") else "") + ".")
         return 0 if st.get("stop_reason") == "budget" else 1
-    lock_checks(st)
+    lock_checks(st, st.get("cwd"))
     b = ensure_budget(st)
     b["rounds"] = int(b.get("rounds") or 0) + 1
     save(d, st)
@@ -1296,6 +1471,7 @@ def main(argv=None):
     p.add_argument("--lock", action="store_true", help="fix the check list after adding this command")
     p.set_defaults(f=cmd_check_cmd)
     p = sub.add_parser("lock-checks"); p.set_defaults(f=cmd_lock_checks)
+    p = sub.add_parser("approve-check-file"); p.add_argument("path"); p.set_defaults(f=cmd_approve_check_file)
     p = sub.add_parser("cwd"); p.add_argument("path", nargs="?"); p.set_defaults(f=cmd_cwd)
     p = sub.add_parser("step"); p.add_argument("text"); p.set_defaults(f=cmd_step)
     p = sub.add_parser("start"); p.add_argument("id"); p.set_defaults(f=cmd_start)

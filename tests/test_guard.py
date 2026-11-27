@@ -113,5 +113,39 @@ class Guard(unittest.TestCase):
         self.assertIn("ask", r.stdout)
 
 
+    def test_protected_check_file_writes(self):
+        """The guard asks (or denies when unattended) if a snapshotted check file would be overwritten."""
+        with tempfile.TemporaryDirectory(prefix="loop-guard-chk-") as tmp:
+            loop_d = os.path.join(tmp, ".loop")
+            os.makedirs(loop_d)
+            with open(os.path.join(loop_d, "loop.json"), "w", encoding="utf-8") as fh:
+                json.dump({"check_files": {"import_once.py": {"sha256": "abc", "size": 200}}}, fh)
+            rels = ["import_once.py"]
+            writes = [
+                "cat > import_once.py <<'EOF'\nprint(0)\nEOF",
+                "python3 - <<'PY'\nfrom pathlib import Path\nPath('import_once.py').write_text('x')\nPY",
+                "python3 -c \"open('import_once.py','w').write('x')\"",
+                "tee import_once.py < /tmp/x",
+                "rm import_once.py",
+                "mv import_once.py /tmp/old.py",
+                "sed -i 's/a/b/' import_once.py",
+                "truncate -s 0 import_once.py",
+            ]
+            for cmd in writes:
+                self.assertTrue(guard.command_writes_protected(cmd, rels), cmd)
+                out = guard.decide({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": tmp}, mode="ask")
+                self.assertIsNotNone(out, cmd)
+                self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "ask", cmd)
+                self.assertIn("protected check file", out["hookSpecificOutput"]["permissionDecisionReason"], cmd)
+                out = guard.decide({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": tmp}, mode="deny")
+                self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny", cmd)
+            for cmd in ("python3 import_once.py", "cat import_once.py", "npm test", "git status"):
+                self.assertFalse(guard.command_writes_protected(cmd, rels), cmd)
+                self.assertIsNone(guard.decide({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": tmp}))
+            # implementation files are not protected
+            self.assertFalse(guard.command_writes_protected("cat > app.py <<'EOF'\nx\nEOF", rels))
+
+
+
 if __name__ == "__main__":
     unittest.main()
