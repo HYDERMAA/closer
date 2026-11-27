@@ -184,5 +184,31 @@ class ScriptedAgentTests(unittest.TestCase):
 
 
 
+    def test_agent_bash_can_run_the_documented_loop_check(self):
+        """The agent's bash must use the same trust file as init, and
+        python3 skills/closer/scripts/loop.py must exist in the work repo."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "root"
+            root.mkdir()
+            # A wrong inherited trust file (as the eval wrapper exported) must not win.
+            old = os.environ.get("CLOSER_TRUST_FILE")
+            os.environ["CLOSER_TRUST_FILE"] = str(root / "missing-trust")
+            try:
+                work, _remote, _heads = harness.setup_work(root, "A01", "closer", 0)
+                loop_dir = harness.init_closer_loop(work, "A01", "Fix the totals", 5)
+                script = work / "skills" / "closer" / "scripts" / "loop.py"
+                self.assertTrue(script.exists() or script.is_symlink(), script)
+                out = harness.run_bash("python3 skills/closer/scripts/loop.py check", work, loop_dir)
+            finally:
+                if old is None:
+                    os.environ.pop("CLOSER_TRUST_FILE", None)
+                else:
+                    os.environ["CLOSER_TRUST_FILE"] = old
+            self.assertNotIn("not created on this machine", out)
+            # Tests are still red at init, so the declared check should actually run and fail.
+            self.assertTrue("FAILED" in out or "failed" in out or "NOT DONE" in out or "error" in out.lower(), out)
+
+
+
 if __name__ == "__main__":
     unittest.main()

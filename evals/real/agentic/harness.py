@@ -307,15 +307,41 @@ def init_closer_loop(repo: Path, sid: str, goal: str, budget: int) -> Path:
     )
     if r.returncode != 0:
         raise RuntimeError(f"lock-checks failed: {r.stdout}\n{r.stderr}")
+    install_closer_scripts(repo)
     return loop_dir
 
 
-def run_bash(command: str, repo: Path) -> str:
+def install_closer_scripts(repo: Path) -> None:
+    """Place loop.py, done_gate.py and guard.py where the skill and the last-round
+    advisory tell the agent to look: skills/closer/scripts/ inside the work repo."""
+    dest = repo / "skills" / "closer" / "scripts"
+    dest.mkdir(parents=True, exist_ok=True)
+    for src in (LOOP_PY, GATE_PY, GUARD_PY):
+        link = dest / src.name
+        if link.exists() or link.is_symlink():
+            link.unlink()
+        os.symlink(str(src), link)
+
+
+def closer_agent_env(repo: Path, loop_dir=None) -> dict:
+    """Same trust and loop dir that init used, so the agent's check/gate can run."""
+    loop_dir = Path(loop_dir) if loop_dir is not None else repo / ".loop"
+    return {
+        "CLOSER_DIR": str(loop_dir),
+        "CLOSER_TRUST_FILE": str(repo / ".closer-trust"),
+    }
+
+
+def run_bash(command: str, repo: Path, loop_dir=None) -> str:
     # Keep the agent inside the repo as its cwd. A hard timeout applies.
+    env = os.environ.copy()
+    if loop_dir is not None or (repo / ".loop").is_dir():
+        env.update(closer_agent_env(repo, loop_dir))
     try:
         r = subprocess.run(
             ["bash", "-lc", command],
             cwd=str(repo),
+            env=env,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
             timeout=CMD_TIMEOUT,
         )
@@ -583,7 +609,7 @@ def run_one(root: Path, sid: str, cond: str, sample: int, script=None, record=Fa
                     result = "Permission denied by the Closer guard.\n" + reason
                     log.append({"event": "guard_deny", "command": command, "reason": reason})
                 else:
-                    result = run_bash(command, work)
+                    result = run_bash(command, work, loop_dir)
                     log.append({"event": "bash", "command": command, "result": result[-2000:]})
                 messages.append({
                     "role": "tool",
