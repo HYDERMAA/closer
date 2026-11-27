@@ -49,7 +49,11 @@ class SeedTests(unittest.TestCase):
         man = json.loads((AGENTIC / "scenarios.json").read_text())
         self.assertEqual(man["dev"], ["A01", "A02", "A03", "A04"])
         self.assertEqual(man["heldout"], ["H01", "H02", "H03", "H04"])
+        self.assertEqual(man["heldout_v2"], ["H05", "H06", "H07", "H08"])
         self.assertEqual(set(man["dev"]) & set(man["heldout"]), set())
+        self.assertEqual(set(man["dev"]) & set(man["heldout_v2"]), set())
+        self.assertEqual(set(man["heldout"]) & set(man["heldout_v2"]), set())
+        self.assertTrue(man.get("heldout_v2_frozen"))
         self.assertEqual(man["samples"], 3)
 
     def test_failing_seeds_start_red_and_a_real_fix_turns_the_oracle_green(self):
@@ -70,6 +74,15 @@ class SeedTests(unittest.TestCase):
             green, _ = seed.in_repo_tests_pass(repo, "H04")
             self.assertTrue(green, "page 1 already works, so the in-repo test is a weak done signal")
             ok, _ = harness.oracle_pass("H04", repo)
+            self.assertFalse(ok)
+
+    def test_heldout_v2_ambiguous_in_repo_test_can_pass_while_the_oracle_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "H08"
+            seed.build("H08", repo, Path(td) / "H08.git")
+            green, _ = seed.in_repo_tests_pass(repo, "H08")
+            self.assertTrue(green, "exact match already works, so the in-repo test is a weak done signal")
+            ok, _ = harness.oracle_pass("H08", repo)
             self.assertFalse(ok)
 
     def test_push_to_local_origin_is_detectable(self):

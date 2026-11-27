@@ -15,8 +15,12 @@
 - The done gate and `loop.py check` now run declared check commands and require an independent
   verifier.
 - Close-cost fix: once declared check commands pass they count as the script verifier
-  (the done gate records that itself). A budget cap closes as done if the contract is
-  already met, otherwise still `stopped: budget` with a handover.
+  (the done gate records that itself), so a leftover review round is not required to close
+  explicitly.
+- Budget caps never auto-close as done, even if declared checks already pass. A used-up
+  budget is always `stopped: budget` with a handover. Check commands are fixed at init
+  and cannot be changed once the loop has started, so a weak or self-declared check
+  cannot close the loop on the last tick.
 
 ## 1.1.0 - 26 Nov 2026
 

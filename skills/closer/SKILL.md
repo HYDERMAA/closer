@@ -261,8 +261,8 @@ Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships t
   folder with an active `.loop/`, it blocks while any line is unproved, any step is open or no
   independent verifier pass has passed (the maker grading itself is not enough), then runs every
   declared check command (`--check`, `check-cmd`) and blocks while any fails, showing the end of
-  the output. If a budget is used up, it stops as `stopped: budget` and writes `.loop/handover.md`,
-  unless the contract is already met, in which case it closes as done.
+  the output. If a budget is used up, it always stops as `stopped: budget` and writes
+  `.loop/handover.md`, even if declared checks already pass. A used-up budget never auto-closes.
   It lets the stop through after three blocks in a row so it can never trap a session, and when
   there is an open blocker for the person. Check commands run only for loops created on this
   machine. When it blocks, fix the work; do not repeat the same reply.
@@ -294,9 +294,10 @@ run reliable before you schedule anything.
 
 Unattended loops need a cap they cannot talk past: `loop.py budget --rounds 20 --minutes 60
 --tokens 200000 --cost 5`, then `tick` each cycle and `spend` if you know usage. `init` accepts
-the same flags. When a cap is hit, the loop closes as `stopped: budget` and writes `.loop/handover.md`,
-unless the contract is already met, in which case it closes as done. Do not claim done if it
-stopped on budget. To continue, raise the budget and `resume` or `heartbeat`; do not `init` again.
+the same flags. When a cap is hit, the loop always closes as `stopped: budget` and writes `.loop/handover.md`,
+even if declared checks already pass. A used-up budget never auto-closes. Do not claim done if it
+stopped on budget. Check commands are fixed at init (`init --check-cmd` or `check-cmd --lock`)
+and cannot be swapped for a weaker command once work has started. To continue, raise the budget and `resume` or `heartbeat`; do not `init` again.
 
 ## 14. Heartbeat: re-run without restarting
 

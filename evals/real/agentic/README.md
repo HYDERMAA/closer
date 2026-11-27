@@ -29,3 +29,11 @@ python3 evals/real/agentic/harness.py report --root "$ROOT"
 The single-reply eval in `evals/real/v12` cannot exercise the hooks. This one
 can. Artifacts are saved under the persistent root after every run so a `/tmp`
 wipe cannot delete them.
+
+Official held-out pass 1 is H01-H04, frozen at 2026-11-27T01:20:00Z before any
+live run, archived after the first full 48-job run, and not re-run. Held-out
+pass 2 is H05-H08, frozen at 2026-11-27T06:46:30Z after that archive and
+before any H05-H08 live run, following a fix that stops budget caps from
+auto-closing and freezes check commands at init. Do not retune Closer on
+either held-out pass after seeing its scores. Development jobs may be re-run
+on a later build; official H01-H04 numbers stay as first recorded.

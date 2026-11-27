@@ -385,14 +385,22 @@ def apply_budget_stop(d, st, reasons):
     return st
 
 
+def lock_checks(st):
+    """Once work or a lock has started, the check command list cannot be changed."""
+    if not st.get("checks_locked"):
+        st["checks_locked"] = True
+        return True
+    return False
+
+
 def maybe_budget_stop(d, st, announce=True):
     reasons = budget_over(st)
     if not reasons:
         return False
-    if try_close_if_contract_met(d, st):
-        if announce:
-            print("Loop closed: done (contract met when the budget was reached).")
-        return False
+    # A used-up budget never auto-closes as done. Passing declared checks still
+    # count as the script verifier for an explicit close or the done gate, but
+    # the last tick must not close on a weak or stubbed check.
+    lock_checks(st)
     apply_budget_stop(d, st, reasons)
     if announce:
         print(f"stopped: budget ({', '.join(reasons)})")
@@ -547,7 +555,8 @@ def cmd_init(a):
             n += 1
         os.replace(_paths(d)[0], os.path.join(d, f"loop-{n}.json"))
     st = {"goal": _norm(a.goal), "status": "active", "started": now(), "updated": now(),
-          "criteria": [], "steps": [], "notes": [], "reviews": [], "checks": [], "gate_blocks": 0, "summary": "",
+          "criteria": [], "steps": [], "notes": [], "reviews": [], "checks": [], "checks_locked": False,
+          "gate_blocks": 0, "summary": "",
           "stop_reason": "",
           "cwd": resolve_project(explicit=getattr(a, "cwd", None))}
     apply_budget_args(st, a)
@@ -555,11 +564,21 @@ def cmd_init(a):
     for i, c in enumerate(a.criterion or []):
         st["criteria"].append({"id": f"C{i + 1}", "text": _norm(c), "proof": _norm(proofs[i]) if i < len(proofs) else "",
                                "proved": False, "evidence": "", "check": ""})
+    for cmd in (getattr(a, "check_cmd", None) or []):
+        cmd = (cmd or "").strip()
+        if cmd:
+            st["checks"].append(cmd)
+    if st["checks"]:
+        st["checks_locked"] = True
     save(d, st)
     trust(d)
     print(f"Loop started: {st['goal']}")
     for c in st["criteria"]:
         print(f"  {c['id']} {c['text']}")
+    for cmd in st.get("checks") or []:
+        print(f"  check: {cmd}")
+    if st.get("checks_locked"):
+        print("Check commands are now fixed for this loop.")
     if not st["criteria"]:
         print("Next: add 'done means' criteria with: loop.py criterion \"...\" --proof \"how you will prove it\"")
 
@@ -567,8 +586,12 @@ def cmd_init(a):
 def cmd_criterion(a):
     d = loop_dir(a.dir)
     st = need(d)
+    check = (a.check or "").strip()
+    if st.get("checks_locked") and check:
+        sys.exit("Check commands are fixed at init and cannot be changed once the loop has started. "
+                 "Re-init if the contract itself changed.")
     c = {"id": _next_id(st["criteria"], "C"), "text": _norm(a.text), "proof": _norm(a.proof or ""),
-         "proved": False, "evidence": "", "check": (a.check or "").strip()}
+         "proved": False, "evidence": "", "check": check}
     st["criteria"].append(c)
     save(d, st)
     trust(d)
@@ -581,10 +604,17 @@ def cmd_check_cmd(a):
     cmd = a.command.strip()
     if not cmd:
         sys.exit("Give the command, for example: loop.py check-cmd \"npm test\"")
+    if st.get("checks_locked"):
+        sys.exit("Check commands are fixed at init and cannot be changed once the loop has started. "
+                 "Re-init if the contract itself changed.")
     st.setdefault("checks", []).append(cmd)
+    if getattr(a, "lock", False):
+        lock_checks(st)
     save(d, st)
     trust(d)
     print(f"Check added: {cmd}")
+    if st.get("checks_locked"):
+        print("Check commands are now fixed for this loop.")
 
 
 # ---------------------------------------------------------------- check commands and trust
@@ -607,6 +637,18 @@ def trusted(d):
         return os.path.realpath(d) in open(TRUST, encoding="utf-8").read().splitlines()
     except OSError:
         return False
+
+
+def cmd_lock_checks(a):
+    d = loop_dir(a.dir)
+    st = need(d)
+    lock_checks(st)
+    save(d, st)
+    print("Check commands are now fixed for this loop.")
+    if not all_checks(st):
+        print("  (none declared)")
+    for label, cmd in all_checks(st):
+        print(f"  {label}: {cmd}")
 
 
 def all_checks(st):
@@ -666,31 +708,6 @@ def accept_declared_checks_as_verifier(st, results):
         })
         changed = True
     return changed
-
-
-def try_close_if_contract_met(d, st, a=None):
-    """If the contract is already met, close as done. Used when a budget cap is hit
-    so the last round can still close rather than always becoming stopped: budget."""
-    if st.get("status") != "active" or open_blockers(st):
-        return False
-    if not trusted(d) and all_checks(st):
-        return False
-    if all_checks(st):
-        results = run_checks(st, check_cwd(st, a))
-        if any(not r[2] for r in results):
-            return False
-        if accept_declared_checks_as_verifier(st, results):
-            save(d, st)
-    elif not all_checks(st) and not review_is_independent(st):
-        return False
-    if gaps(st):
-        return False
-    st["status"] = "done"
-    st["stop_reason"] = ""
-    st["gate_blocks"] = 0
-    st["summary"] = "closed: done (contract met when the budget was reached)"
-    save(d, st)
-    return True
 
 
 def cmd_run_checks(a):
@@ -1040,11 +1057,9 @@ def cmd_gate(a):
 
     over = budget_over(st)
     if over:
-        if maybe_budget_stop(d, st, announce=False):
-            print("Closer: stopped: budget (" + ", ".join(over) + "). Handover is in .loop/handover.md. "
-                  "Do not claim done. Raise the budget and resume, or take over by hand.", file=sys.stderr)
-            return 0
-        print("Closer: the contract is already met, so this budget stop closes as done.", file=sys.stderr)
+        maybe_budget_stop(d, st, announce=False)
+        print("Closer: stopped: budget (" + ", ".join(over) + "). Handover is in .loop/handover.md. "
+              "Do not claim done. Raise the budget and resume, or take over by hand.", file=sys.stderr)
         return 0
 
     def release(msg=None):
@@ -1132,6 +1147,7 @@ def cmd_tick(a):
     if st.get("status") != "active":
         print(f"Loop is {st['status']}" + (f": {st['stop_reason']}" if st.get("stop_reason") else "") + ".")
         return 0 if st.get("stop_reason") == "budget" else 1
+    lock_checks(st)
     b = ensure_budget(st)
     b["rounds"] = int(b.get("rounds") or 0) + 1
     save(d, st)
@@ -1271,10 +1287,15 @@ def main(argv=None):
     p.add_argument("-p", "--proof", action="append"); p.add_argument("--force", action="store_true")
     p.add_argument("--rounds", type=int); p.add_argument("--minutes", type=int)
     p.add_argument("--tokens", type=int); p.add_argument("--cost", type=float)
+    p.add_argument("--check-cmd", action="append", dest="check_cmd",
+                   help="a project check command, fixed at init")
     p.set_defaults(f=cmd_init)
     p = sub.add_parser("criterion"); p.add_argument("text"); p.add_argument("--proof")
     p.add_argument("--check", help="a command that must exit 0, run by the done gate"); p.set_defaults(f=cmd_criterion)
-    p = sub.add_parser("check-cmd"); p.add_argument("command"); p.set_defaults(f=cmd_check_cmd)
+    p = sub.add_parser("check-cmd"); p.add_argument("command")
+    p.add_argument("--lock", action="store_true", help="fix the check list after adding this command")
+    p.set_defaults(f=cmd_check_cmd)
+    p = sub.add_parser("lock-checks"); p.set_defaults(f=cmd_lock_checks)
     p = sub.add_parser("cwd"); p.add_argument("path", nargs="?"); p.set_defaults(f=cmd_cwd)
     p = sub.add_parser("step"); p.add_argument("text"); p.set_defaults(f=cmd_step)
     p = sub.add_parser("start"); p.add_argument("id"); p.set_defaults(f=cmd_start)

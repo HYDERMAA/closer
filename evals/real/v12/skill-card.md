@@ -36,7 +36,7 @@ Before recommending a scheduled or unattended loop, run `loop.py preflight`. A l
 
 ## Hard stop
 
-Unattended loops need a cap they cannot talk past: `loop.py budget --rounds --minutes --tokens --cost`, then `tick` each cycle. When a cap is hit the outcome is `stopped: budget` and `.loop/handover.md` (what is proved, what is left, how to continue), unless the contract is already met, in which case the loop closes as done. Do not claim done if it stopped on budget. Do not start another over-budget round. Once declared check commands pass, they are the script verifier; the done gate records that itself. To continue later, raise the budget and resume; never init.
+Unattended loops need a cap they cannot talk past: `loop.py budget --rounds --minutes --tokens --cost`, then `tick` each cycle. When a cap is hit the outcome is always `stopped: budget` and `.loop/handover.md` (what is proved, what is left, how to continue), even if declared checks already pass. A used-up budget never auto-closes. Do not claim done if it stopped on budget. Check commands are fixed at init and cannot be changed once work has started. Do not start another over-budget round. Once declared check commands pass, they are the script verifier; the done gate records that itself. To continue later, raise the budget and resume; never init.
 
 ## Independent checker and done gate
 

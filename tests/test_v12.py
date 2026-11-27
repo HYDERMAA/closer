@@ -231,17 +231,48 @@ class V12(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertFalse(self.state().get("reviews"))
 
-    def test_tick_closes_as_done_when_the_contract_is_already_met(self):
-        """A budget cap still closes as done if checks already pass, instead of stopped: budget."""
+    def test_tick_stops_on_budget_even_when_checks_already_pass(self):
+        """A budget cap never auto-closes as done, even if declared checks already pass."""
         self.finished()
         self.run_loop("check-cmd", "true")
         self.run_loop("budget", "--rounds", "1")
         r = self.run_loop("tick")
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertIn("stopped: budget", r.stdout)
+        self.assertNotIn("Loop closed: done", r.stdout)
+        self.assertEqual(self.state()["status"], "stopped")
+        self.assertEqual(self.state()["stop_reason"], "budget")
+        self.assertTrue(os.path.exists(os.path.join(self.dir, "handover.md")))
+
+    def test_check_cmd_is_rejected_once_locked(self):
+        self.run_loop("init", "Ship it", "-c", "Tests pass", "-p", "the test command exits 0")
+        r = self.run_loop("check-cmd", "true", "--lock")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("Loop closed: done", r.stdout)
-        self.assertNotIn("stopped: budget", r.stdout)
-        self.assertEqual(self.state()["status"], "done")
-        self.assertFalse(os.path.exists(os.path.join(self.dir, "handover.md")))
+        self.assertTrue(self.state()["checks_locked"])
+        r = self.run_loop("check-cmd", "false")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("fixed at init", r.stderr)
+        self.assertEqual(self.state()["checks"], ["true"])
+
+    def test_check_cmd_is_rejected_after_the_first_tick(self):
+        self.run_loop("init", "Ship it", "--rounds", "5")
+        self.run_loop("check-cmd", "true")
+        r = self.run_loop("tick")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(self.state()["checks_locked"])
+        r = self.run_loop("check-cmd", "false")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("fixed at init", r.stderr)
+        self.assertEqual(self.state()["checks"], ["true"])
+
+    def test_init_check_cmd_is_locked_immediately(self):
+        r = self.run_loop("init", "Ship it", "--check-cmd", "true")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(self.state()["checks_locked"])
+        self.assertEqual(self.state()["checks"], ["true"])
+        r = self.run_loop("check-cmd", "false")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.state()["checks"], ["true"])
 
     # ---- heartbeat
     def test_heartbeat_with_no_loop(self):
