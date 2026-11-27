@@ -27,6 +27,11 @@
   if they changed without the person's approval (`loop.py approve-check-file`, which
   needs `CLOSER_APPROVE_CHECKS=1`). A stubbed or emptied check file is called out
   plainly. The implementation the agent is meant to fix is not locked.
+- Last remaining round is reserved for closing. When one round is left, `tick`
+  and the done gate tell the agent to stop working and run the done gate now,
+  using the locked checks and tamper verification. An explicit `close done` is
+  allowed in that round if the gate passes. If the cap is then hit, the loop
+  still stops as `stopped: budget` and never auto-closes.
 
 ## 1.1.0 - 26 Nov 2026
 

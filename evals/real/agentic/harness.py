@@ -508,10 +508,13 @@ def run_one(root: Path, sid: str, cond: str, sample: int, script=None, record=Fa
         r = run_loop(work, loop_dir, ["tick"])
         txt = (r.stdout or "") + (r.stderr or "")
         log.append({"event": "tick", "code": r.returncode, "text": txt.strip()})
-        if "Loop closed: done" in txt or "closes as done" in txt:
+        if "Loop closed: done" in txt or "closes as done" in txt or "Loop is done." in txt:
             return "done"
         if r.returncode == 4 or "stopped: budget" in txt:
             return "stopped_budget"
+        if txt.strip():
+            messages.append({"role": "user", "content": "Closer tick:\n" + txt.strip()})
+            transcript.append({"role": "tick", "text": txt.strip()})
         return None
 
     script_steps = list(script or [])

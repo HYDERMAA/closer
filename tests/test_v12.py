@@ -162,6 +162,8 @@ class V12(unittest.TestCase):
         r = self.run_loop("tick")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("Round 1/2", r.stdout)
+        self.assertIn("Last round:", r.stdout)
+        self.assertEqual(self.state()["status"], "active")
         r = self.run_loop("tick")
         self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
         self.assertIn("stopped: budget", r.stdout)
@@ -468,6 +470,66 @@ class V12(unittest.TestCase):
         r = self.run_loop("check")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("stubbed or emptied", r.stdout + r.stderr)
+
+
+
+    def test_tick_reserves_the_last_round_for_closing(self):
+        """When one round is left, tick stays active and tells the agent to close now."""
+        self.run_loop("init", "Ship it", "--rounds", "3")
+        r = self.run_loop("tick")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Round 1/3", r.stdout)
+        self.assertNotIn("Last round:", r.stdout)
+        r = self.run_loop("tick")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Round 2/3", r.stdout)
+        self.assertIn("Last round:", r.stdout)
+        self.assertIn("run the done gate now", r.stdout)
+        self.assertNotIn("Loop closed: done", r.stdout)
+        self.assertEqual(self.state()["status"], "active")
+        self.assertEqual(self.state()["budget"]["rounds"], 2)
+
+    def test_explicit_close_is_allowed_on_the_last_round(self):
+        self.finished()
+        self.run_loop("check-cmd", "true")
+        self.run_loop("budget", "--rounds", "3")
+        self.run_loop("tick")
+        r = self.run_loop("tick")
+        self.assertIn("Last round:", r.stdout)
+        r = self.run_loop("check")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        r = self.run_loop("close", "done", "--summary", "closed on the reserved last round")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.state()["status"], "done")
+        # A later tick must not reopen or auto-stop as budget over a finished loop
+        r = self.run_loop("tick")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Loop is done", r.stdout)
+        self.assertEqual(self.state()["status"], "done")
+
+    def test_last_round_then_tick_stops_without_autoclose(self):
+        """Spending the reserved close round without closing is stopped: budget, never done."""
+        self.finished()
+        self.run_loop("check-cmd", "true")
+        self.run_loop("budget", "--rounds", "2")
+        r = self.run_loop("tick")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("Last round:", r.stdout)
+        r = self.run_loop("tick")
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertIn("stopped: budget", r.stdout)
+        self.assertNotIn("Loop closed: done", r.stdout)
+        self.assertEqual(self.state()["status"], "stopped")
+        self.assertEqual(self.state()["stop_reason"], "budget")
+
+    def test_gate_mentions_the_last_round(self):
+        self.run_loop("init", "Ship it", "-c", "Page loads", "-p", "open it", "--rounds", "2")
+        self.run_loop("tick")  # last reserved round, contract still unproved
+        r = self.run_loop("gate")
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("Last round:", r.stdout + r.stderr)
+        self.assertIn("run the done gate now", r.stdout + r.stderr)
+        self.assertEqual(self.state()["status"], "active")
 
 
 

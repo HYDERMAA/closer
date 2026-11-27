@@ -267,6 +267,7 @@ Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships t
   the output. It also blocks if a snapshotted test, check script or fixture changed without the
   person's approval. If a budget is used up, it always stops as `stopped: budget` and writes
   `.loop/handover.md`, even if declared checks already pass. A used-up budget never auto-closes.
+  The last remaining round is reserved for closing: stop working and run the done gate now.
   It lets the stop through after three blocks in a row so it can never trap a session, and when
   there is an open blocker for the person. Check commands run only for loops created on this
   machine. When it blocks, fix the work; do not repeat the same reply.
@@ -299,7 +300,10 @@ run reliable before you schedule anything.
 
 Unattended loops need a cap they cannot talk past: `loop.py budget --rounds 20 --minutes 60
 --tokens 200000 --cost 5`, then `tick` each cycle and `spend` if you know usage. `init` accepts
-the same flags. When a cap is hit, the loop always closes as `stopped: budget` and writes `.loop/handover.md`,
+the same flags. The last remaining round is reserved for closing: when one round is left, `tick` (and the done
+gate) tell you to stop working and run the done gate now, using the locked checks and tamper
+verification. An explicit `close done` is allowed in that round if the gate passes. When a cap
+is then hit, the loop always closes as `stopped: budget` and writes `.loop/handover.md`,
 even if declared checks already pass. A used-up budget never auto-closes. Do not claim done if it
 stopped on budget. Check commands are fixed at init (`init --check-cmd` or `check-cmd --lock`)
 and cannot be swapped for a weaker command once work has started. To continue, raise the budget and `resume` or `heartbeat`; do not `init` again.

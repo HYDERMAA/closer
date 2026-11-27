@@ -25,7 +25,7 @@ a plain Markdown view the person can read. Standard library only, Python 3.8+.
     loop.py session-start                # Claude Code SessionStart hook: re-load the loop after compaction
     loop.py preflight --repeats weekly --verify "npm test" --budget yes --tools yes
     loop.py budget --rounds 20 --minutes 60 --tokens 200000 --cost 5
-    loop.py tick                         # count one work round; stops the loop if a budget is used up
+    loop.py tick                         # count one work round; last remaining round is reserved for closing
     loop.py spend --tokens 1200 --cost 0.02
     loop.py checker-pack                 # goal, contract, evidence, diff; no maker reasoning
     loop.py review pass --via subagent|model|script "..."
@@ -531,6 +531,27 @@ def maybe_budget_stop(d, st, announce=True):
         print(f"stopped: budget ({', '.join(reasons)})")
         print("Handover written to " + os.path.join(d, "handover.md") + ". Do not claim done. Resume from the plan after raising the budget, or take over by hand.")
     return True
+
+
+def last_round_for_close(st):
+    """True when exactly one round remains under a round cap: reserved for closing."""
+    if st.get("status") != "active":
+        return False
+    b = ensure_budget(st)
+    mx = _lim(b.get("max_rounds"))
+    if mx is None or int(mx) < 2:
+        return False
+    return int(b.get("rounds") or 0) == int(mx) - 1
+
+
+def last_round_message():
+    return (
+        "Last round: stop working and run the done gate now "
+        "(loop.py check or python3 skills/closer/scripts/done_gate.py). "
+        "Use the locked check commands and do not edit snapshotted tests, check scripts or fixtures. "
+        "An explicit close done is allowed in this round if the gate passes. "
+        "If the cap is then hit, the loop stops as stopped: budget and will not auto-close."
+    )
 
 
 def review_is_independent(st):
@@ -1275,9 +1296,12 @@ def cmd_gate(a):
     st["gate_blocks"] = st.get("gate_blocks", 0) + 1
     save(d, st)
     msg = [f"Closer done gate ({st['gate_blocks']}/{GATE_LIMIT}): the task is not finished."] + problems
-    msg.append("Keep working: fix the work (never the check), prove each line (loop.py prove C<n> \"...\"), run a "
-               "verifier pass. If you truly need the person, add a blocker (loop.py note blocker \"...\") or close "
-               "the loop as blocked or stopped. Do not repeat the same reply.")
+    if last_round_for_close(st):
+        msg.append(last_round_message())
+    else:
+        msg.append("Keep working: fix the work (never the check), prove each line (loop.py prove C<n> \"...\"), run a "
+                   "verifier pass. If you truly need the person, add a blocker (loop.py note blocker \"...\") or close "
+                   "the loop as blocked or stopped. Do not repeat the same reply.")
     print("\n".join(msg), file=sys.stderr)
     return 2
 
@@ -1321,7 +1345,9 @@ def cmd_tick(a):
     st = need(d)
     if st.get("status") != "active":
         print(f"Loop is {st['status']}" + (f": {st['stop_reason']}" if st.get("stop_reason") else "") + ".")
-        return 0 if st.get("stop_reason") == "budget" else 1
+        if st.get("status") == "done" or st.get("stop_reason") == "budget":
+            return 0
+        return 1
     lock_checks(st, st.get("cwd"))
     b = ensure_budget(st)
     b["rounds"] = int(b.get("rounds") or 0) + 1
@@ -1329,6 +1355,8 @@ def cmd_tick(a):
     print(f"Round {b['rounds']}" + (f"/{b['max_rounds']}" if _lim(b.get("max_rounds")) is not None else ""))
     if maybe_budget_stop(d, st):
         return BUDGET_EXIT
+    if last_round_for_close(st):
+        print(last_round_message())
     return 0
 
 
