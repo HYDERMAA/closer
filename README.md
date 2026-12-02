@@ -431,6 +431,10 @@ No. The skill is text and the scripts write local files in `.loop/`. No accounts
 
 </details>
 
+## Support this skill
+
+Closer is free and stays free under the MIT licence. If it saves you time and you want to back its development (or grab the packaged v1.4.0 zip ready for Claude.ai), you can pick up the [Closer Supporter Pack (£15)](https://payhip.com/b/P4Wzc).
+
 <br>
 
 <p align="center">
