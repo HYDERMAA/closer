@@ -14,6 +14,12 @@ on:
     - cron: "0 7 * * 1-5"
   workflow_dispatch:
 
+# One wake at a time. loop.py schedule adds the same lock inside .loop/ for
+# every other scheduler.
+concurrency:
+  group: closer-heartbeat
+  cancel-in-progress: false
+
 jobs:
   resume:
     runs-on: ubuntu-latest
@@ -33,10 +39,14 @@ jobs:
           status=$(head -1 heartbeat.txt)
           echo "status=$status" >> "$GITHUB_OUTPUT"
           echo "$status"
-          if [ "$status" = "STATUS: stopped: budget" ] && [ -f .loop/handover.md ]; then
-            echo "::notice::Closer stopped: budget"
-            cat .loop/handover.md
-          fi
+          case "$status" in
+            "STATUS: stopped: budget"|"STATUS: stopped: schedule")
+              echo "::notice::Closer ${status#STATUS: }"
+              [ -f .loop/handover.md ] && cat .loop/handover.md ;;
+            "STATUS: busy"|"STATUS: waiting:"*)
+              echo "::notice::Closer says skip this wake (${status#STATUS: })" ;;
+          esac
+          grep '^WAITING FOR YES' heartbeat.txt && echo "::warning::Actions are waiting for your yes (loop.py approvals)" || true
           if [ "$status" = "STATUS: none" ]; then
             echo "::warning::No Closer loop in this repo. Not starting a new one."
           fi

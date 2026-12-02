@@ -4,7 +4,7 @@ description: Gets a task done start to finish. Writes what done means, plans, wo
 license: MIT (see LICENSE.txt)
 metadata:
   author: Hyder
-  version: "1.3.0"
+  version: "1.4.0"
   homepage: https://github.com/HYDERMAA/closer
 ---
 
@@ -132,6 +132,10 @@ separate, sceptical check against the contract, not against your memory of what 
    The done gate records the script verifier itself once those commands pass.
 4. A fail sends you back to the cycle. A `review pass` without `--via`, or `--via self`, is the
    maker grading itself and the done gate will not accept it.
+5. A pass is tied to the project files it saw. Change any file afterwards and the pass is
+   **stale**: the done gate asks for a new one (passing declared checks refresh it themselves).
+   `loop.py checker --isolated` runs the checker in a throwaway copy of the project, so it cannot
+   edit your tree; `CLOSER_CHECKS_ISOLATED=1` does the same for the declared check commands.
 
 ## 5. Recover from errors
 
@@ -243,6 +247,10 @@ python3 skills/closer/scripts/loop.py preflight --repeats weekly --verify "npm t
 python3 skills/closer/scripts/loop.py budget --rounds 20 --minutes 60 --tokens 200000 --cost 5
 python3 skills/closer/scripts/loop.py tick && loop.py checker-pack
 python3 skills/closer/scripts/loop.py heartbeat     # scheduled re-run: resume from the plan, never init
+python3 skills/closer/scripts/loop.py schedule --every 30m --window 22:00-06:00 --until "2026-12-07 09:00"
+python3 skills/closer/scripts/loop.py meter --transcript <session>.jsonl   # real usage, not a guess
+python3 skills/closer/scripts/loop.py checker --isolated --cmd "..."       # checker in a throwaway copy
+python3 skills/closer/scripts/loop.py approvals     # actions waiting for the person's yes
 python3 skills/closer/scripts/loop.py close        # same as close done; runs checks then closes if the gate passes
 ```
 
@@ -255,7 +263,7 @@ same headings in a `PLAN.md` by hand. Add `.loop/` to `.gitignore` unless the pe
 
 ## 11. Hard gates in Claude Code (the plugin turns them on)
 
-Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships three hooks:
+Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships four hooks:
 
 - **Reload (SessionStart hook, `loop.py session-start`):** after startup, resume or compaction,
   an active `.loop/` is printed straight back into your context (goal, contract, next step,
@@ -270,16 +278,27 @@ Rules in a prompt are requests; hooks are enforcement. The Closer plugin ships t
   The last remaining round is reserved for closing: stop working and run `loop.py close` now.
   It lets the stop through after three blocks in a row so it can never trap a session, and when
   there is an open blocker for the person. Check commands run only for loops created on this
-  machine. When it blocks, fix the work; do not repeat the same reply.
+  machine. When it blocks, fix the work; do not repeat the same reply. It also reads the session
+  transcript the host hands it into the budget meter, so the token and cost caps use real usage.
 - **Guard (PreToolUse hook on Bash, `skills/closer/scripts/guard.py`):** asks the person before one-way doors
   (recursive deletes outside the project, `git reset --hard`, `git clean -f`, force push, any push,
   database resets and drops, publishing, releases, production deploys) and refuses commands that
   wreck a machine (`rm -rf` on `/`, `~` or `$HOME`, `mkfs`, `dd` onto a disk). It also asks
   (or denies when unattended) before you edit a snapshotted test, check script or fixture.
-  Normal work is untouched, so it adds no prompts to ordinary steps.
+  Normal work is untouched, so it adds no prompts to ordinary steps. You cannot approve, reopen
+  or loosen your own loop: `loop.py approve`, `reopen`, raising a cap, moving the schedule end,
+  switching a Closer hook off or writing `.loop/loop.json` by hand is asked about (denied unattended).
+- **Hard stop and action gate (PreToolUse hook on every tool, `loop.py pretool`):** meters the
+  transcript; once a budget is used up it stops the loop and denies every further tool call in
+  that session except reading, so you write the report from `.loop/handover.md` and stop. It asks
+  before MCP tools that act outside the computer (send, post, reply, pay, refund, delete, deploy,
+  merge, publish, create an issue or release) and stops Edit or Write on `.loop/loop.json`.
 - **Unattended runs:** set `CLOSER_GUARD_MODE=deny` so one-way doors are refused instead of
-  waiting on a prompt nobody will answer. Skip that step, carry on with the rest, and list it under
-  Needs you. `CLOSER_GATE=off` or `CLOSER_GUARD=off` turns a gate off for a session.
+  waiting on a prompt nobody will answer. The refused action is queued under **Waiting for your
+  yes** in `.loop/plan.md` (A1, A2...). Skip that step, carry on with the rest, and list it under
+  Needs you with its id. The person approves it in their own terminal (`loop.py approve A1`, or
+  ahead of time `loop.py approve --action "git push origin loop/lint"`); the next run may then do
+  that exact action once. `CLOSER_GATE=off` or `CLOSER_GUARD=off` turns a gate off for a session.
 
 Without the Closer plugin, the Stop hook will not fire. Before you claim done, run
 `loop.py close` (same as `close done`; it runs the locked checks and closes as done if
@@ -299,7 +318,10 @@ run reliable before you schedule anything.
 ## 13. Hard stop
 
 Unattended loops need a cap they cannot talk past: `loop.py budget --rounds 20 --minutes 60
---tokens 200000 --cost 5`, then `tick` each cycle and `spend` if you know usage. `init` accepts
+--tokens 200000 --cost 5`, then `tick` each cycle. Token and cost caps use real usage: in Claude
+Code the hooks meter the session transcript; elsewhere run `loop.py meter --transcript <file>`
+or `spend`. Set prices with `budget --price-in N --price-out N` (per million tokens, from your
+provider's price page). Caps use the larger of metered and reported usage. `init` accepts
 the same flags. The last remaining round is reserved for closing: when one round is left, `tick`
 (and the done gate) tell you to stop working and run `loop.py close` now, using the locked
 checks and tamper verification. That one command runs the checks and closes as done if the
@@ -309,14 +331,18 @@ gate passes. Do not run `tick` again in that round if your host already ticks af
 always stops as `stopped: budget` and writes `.loop/handover.md`, even if declared checks
 already pass. A used-up budget never auto-closes. Do not claim done if it stopped on budget.
 Check commands are fixed at init (`init --check-cmd` or `check-cmd --lock`) and cannot be
-swapped for a weaker command once work has started. To continue, raise the budget and
-`resume` or `heartbeat`; do not `init` again.
+swapped for a weaker command once work has started. To continue, the person raises the budget
+and runs `loop.py reopen`, then `heartbeat`; do not `init` again.
 
 ## 14. Heartbeat: re-run without restarting
 
 A schedule, `/loop`, a cron job, CI or a GitHub Action should wake the same loop. The first
 command is always `loop.py heartbeat --tick`. That prints `STATUS: active|done|blocked|stopped:
-budget|none`, reloads `.loop/plan.md`, and will not invent a new loop. Recipes (including `/goal`
+budget|none`, reloads `.loop/plan.md`, and will not invent a new loop. `loop.py schedule --every
+30m --window 22:00-06:00 --until "..." --max-wakes 40` makes the heartbeat enforce the plan:
+one wake at a time (`STATUS: busy`), no wake outside the window or too soon after the last one
+(exit 5: skip this wake and do nothing else), and past the end it stops as `stopped: schedule`
+with a handover. It also prints the cron line or GitHub Action schedule. Recipes (including `/goal`
 and a GitHub Action template) are in `skills/closer/references/heartbeat.md`. Parallel loops each
 need their own git worktree and `.loop/`. Pair `/goal` with the independent checker. The guard
 asks before merge, deploy or dependency bumps; unattended runs should set `CLOSER_GUARD_MODE=deny`.

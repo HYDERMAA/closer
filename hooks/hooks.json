@@ -1,5 +1,5 @@
 {
-  "description": "Closer hard gates. Stop: the done gate blocks 'done' while an active .loop/ contract has unproved lines, no independent verifier pass or a failing check command; if a round, time, token or cost budget is used up it stops cleanly as 'stopped: budget' and writes a handover (cap: 3 blocks in a row; inert without .loop/). SessionStart: re-loads an active .loop/ after startup, resume or compaction. PreToolUse (Bash): the guard asks before one-way doors and denies machine-wrecking commands.",
+  "description": "Closer hard gates. Stop: the done gate blocks 'done' while an active .loop/ contract has unproved lines, no fresh independent verifier pass or a failing check command; it meters the session transcript and, if a round, time, token or cost budget is used up, stops cleanly as 'stopped: budget' and writes a handover (cap: 3 blocks in a row; inert without .loop/). SessionStart: re-loads an active .loop/ after startup, resume or compaction. PreToolUse (Bash): the guard asks before one-way doors, denies machine-wrecking commands, and stops the agent approving or loosening its own loop. PreToolUse (every tool): the hard spending stop denies further tool calls once a budget is used up, and the action gate asks before MCP tools that send, post, pay, delete or deploy (queued for the person's yes when unattended).",
   "hooks": {
     "Stop": [
       {
@@ -19,6 +19,16 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/closer/scripts/guard.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/closer/scripts/loop.py\" pretool",
             "timeout": 10
           }
         ]

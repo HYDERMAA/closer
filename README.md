@@ -147,12 +147,13 @@ The task lives in files, not in the chat. After compaction, a crash or a new ses
   <img src="assets/readme/bp-gates.svg" alt="Blueprint 4, hard gates in Claude Code. The done gate is a Stop hook: when Claude tries to finish, it reads .loop/, runs the check commands you declared and sends Claude back to work if anything is unproved or failing, at most three times. The guard is a PreToolUse hook: it reads every shell command before it runs, blocks commands that wreck a computer and asks you first before resets, force pushes, publishing, deploys and database drops." width="100%">
 </picture>
 
-The plugin turns on three small hooks. Each is one Python file using only the standard library.
+The plugin turns on four small hooks. Each runs a Python file using only the standard library.
 
 | Hook | When it runs | What it does |
 | --- | --- | --- |
-| **Done gate** (Stop) | Claude tries to finish | Reads `.loop/`. If a line of the contract has no proof, the verifier was the maker grading itself, or a declared check command fails, Claude is sent back with the exact gap. If a round, time, token or cost budget is used up, it stops cleanly as `stopped: budget` and writes a handover. Lets go after 3 blocks (`CLOSER_GATE_MAX`) so it can never trap you, and always lets Claude stop to ask you something. |
-| **Guard** (PreToolUse, Bash) | Before every shell command | Blocks commands that wreck a computer (`rm -rf ~`, `mkfs`, `dd` onto a disk). Asks you first before `git reset --hard`, force pushes, any push, publishing, deploys, `DROP TABLE`, database resets and sending mail. Silent for everything else. |
+| **Done gate** (Stop) | Claude tries to finish | Reads `.loop/`. If a line of the contract has no proof, the verifier was the maker grading itself, the checker's pass is stale because files changed after it, or a declared check command fails, Claude is sent back with the exact gap. It meters the session transcript, so token and cost caps use real usage. If a round, time, token or cost budget is used up, it stops cleanly as `stopped: budget` and writes a handover. Lets go after 3 blocks (`CLOSER_GATE_MAX`) so it can never trap you, and always lets Claude stop to ask you something. |
+| **Guard** (PreToolUse, Bash) | Before every shell command | Blocks commands that wreck a computer (`rm -rf ~`, `mkfs`, `dd` onto a disk). Asks you first before `git reset --hard`, force pushes, any push, publishing, deploys, `DROP TABLE`, database resets and sending mail. Also asks before the agent approves, reopens or loosens its own loop. Silent for everything else. |
+| **Hard stop and action gate** (PreToolUse, every tool) | Before every tool call | Once a budget is used up, stops the loop and refuses every further tool call in that session except reading. Asks you first before MCP tools that send, post, pay, refund, delete, deploy, merge or publish. Unattended, it refuses them and queues them for your yes. |
 | **Reload** (SessionStart) | Start, resume, compaction | If a task is in progress, puts its goal, contract, next step and lessons straight back into Claude's context. |
 
 ```bash
@@ -162,7 +163,7 @@ python3 skills/closer/scripts/loop.py init "Shop page loads fast on phones" \
 python3 skills/closer/scripts/guard.py --check "git push --force"   # ask: force push
 ```
 
-Running unattended overnight? `export CLOSER_GUARD_MODE=deny` turns every "ask" into a firm no, so nothing sits waiting on a prompt. `CLOSER_GATE=off` or `CLOSER_GUARD=off` turns a hook off. Check commands only run for loops started on your own computer, so a downloaded project cannot use `.loop/` to run anything. They run in the project root (`--cwd`, or `loop.py cwd`), not the folder that happens to hold `.loop/`.
+Running unattended overnight? `export CLOSER_GUARD_MODE=deny` turns every "ask" into a firm no, so nothing sits waiting on a prompt. Each refused action is queued in `.loop/plan.md` under "Waiting for your yes"; approve one in your own terminal with `loop.py approve A1` (or ahead of time with `loop.py approve --action "git push origin loop/lint"`) and the next run may do that exact action once. `CLOSER_GATE=off` or `CLOSER_GUARD=off` turns a hook off. Check commands only run for loops started on your own computer, so a downloaded project cannot use `.loop/` to run anything. They run in the project root (`--cwd`, or `loop.py cwd`), not the folder that happens to hold `.loop/`.
 
 Without the Closer plugin the Stop hook will not fire. Before you claim done, run `python3 skills/closer/scripts/done_gate.py` yourself (or `loop.py check`) and only continue if it lets you through.
 
@@ -188,6 +189,15 @@ Version 1.3 keeps those hard gates and tightens the close path and the guard, wi
 - **One-step close.** `loop.py close` runs the locked checks, records them as the script verifier if they pass, refuses tampers, and closes as done if the gate would pass. A used-up budget still never auto-closes.
 - **Tick tells you when to close.** If the gate would already pass, `tick` says so and names `loop.py close`. It does not close the loop itself. When a host ticks after each turn, `CLOSER_TICK_HOST=1` makes the agent's own `tick` status-only. `tick --dedup` ignores a second tick in the same cycle if nothing has changed. `tick --count` always increments.
 - **Guard and tamper.** Wrappers such as `nice`, `timeout`, `dash -c`, `eval` and `python -c` no longer hide a `git push`. Overwriting a snapshotted check file with `cp`, `mv` or `dd of=` is asked (or denied when unattended). A bare `pytest` or `unittest discover` check now snapshots the test tree.
+
+### Closer 1.4
+
+Version 1.4 closes the four gaps a side-by-side with OpenHands, SWE-agent, Aider, LangGraph and ralph-loop showed ([full comparison](docs/competitor-comparison.md)).
+
+- **Spend you can trust.** Token and cost caps used what the agent reported. Now the hooks meter the Claude Code session transcript (`loop.py meter` for other runners), price it with `budget --price-in/--price-out`, and the every-tool hook refuses further tool calls once a cap is hit, instead of waiting for the end of the turn.
+- **A checker pass that cannot go out of date.** An independent pass is tied to the files it saw. Change a file afterwards and the done gate asks for a new pass. `loop.py checker --isolated` runs the checker in a throwaway copy, and `CLOSER_CHECKS_ISOLATED=1` does the same for the check commands.
+- **A before-action gate with a queue.** The gate now covers MCP tools (send, post, pay, delete, deploy), not only shell commands. Unattended, a refused action waits for your yes (`loop.py approve A1`) and is allowed once. The agent cannot approve, reopen or raise its own caps.
+- **Scheduling rules, not only recipes.** `loop.py schedule --every 30m --window 22:00-06:00 --until "..." --max-wakes 40` makes the heartbeat run one wake at a time, skip wakes outside the window or too soon, stop as `stopped: schedule` at the end, and print the cron line or GitHub Action schedule.
 
 ### See it refuse a false done
 
@@ -314,18 +324,18 @@ A live terminal recording of one actual closer development run that closed as do
 | --- | --- | --- |
 | 01 Replacing yourself as the prompter | The skill plus `loop.py` is the system that prompts | It runs the loop you pointed it at; it does not find new work for you |
 | 02 to 04 The 4-condition test and who should skip | `loop.py preflight`; good and bad first loops in the skill | `init` still allows a one-shot pass; that is deliberate |
-| 05 Automations (heartbeat) | `loop.py heartbeat` with `/loop`, `/goal`, cron, CI and a GitHub Action template | We do not host the scheduler |
+| 05 Automations (heartbeat) | `loop.py heartbeat` with `/loop`, `/goal`, cron, CI and a GitHub Action template; since 1.4, `loop.py schedule` adds a one-wake lock, a time window, an end date and a wake cap | We do not host the scheduler |
 | 06 Worktrees | A short recipe: one worktree, one `.loop/`, one budget | We do not create worktrees for you |
 | 07 Skills | This product, plus `.loop/lessons.md` | Your own project conventions still live in your AGENTS.md |
-| 08 Connectors / MCP | Works with whatever tools the host already has; the guard sits in front of push, publish and send | We do not ship an MCP server |
-| 09 Maker vs checker | `checker-pack` plus `review pass --via subagent, model or script` | We cannot spawn a second model unless the host gives us one |
+| 08 Connectors / MCP | Works with whatever tools the host already has; the guard sits in front of push and publish, and since 1.4 the action gate sits in front of MCP tools that send, pay, delete or deploy | We do not ship an MCP server |
+| 09 Maker vs checker | `checker-pack` plus `review pass --via subagent, model or script`; since 1.4 a pass goes stale when files change, and the checker can run in an isolated copy | We cannot spawn a second model unless the host gives us one |
 | 10 State file | `.loop/plan.md`, reload hook, handover on a budget stop | We do not sync the plan to Linear or Issues |
 | 11 Minimum viable loop | Skill + state + gate + heartbeat | Cost per accepted change is a team metric, not a dashboard we fake |
 | 12 Quiet failure (Ralph) | Objective check commands, independent checker, hard stop | After 3 gate blocks the hook still lets go so it cannot trap you; do not claim done then |
 | 13 Comprehension debt | Read the diffs; keep loops off architecture; the guard will not merge unattended | No script can make you read the PR |
 | 14 Security tax | Guard, deny mode, Seatbelt, redaction in the checker pack | Add SAST or secret scanning as `check-cmd`; re-audit host permissions yourself |
 
-The honest verdict: the roadmap is the better essay. Closer 1.3 is the better thing to install if you already passed the test and want machinery the agent cannot talk past. On the 1.2 hook eval, after the close-path fixes, it is safer than a plain agent on false-done, unapproved push and budget overrun, but the main known weakness was a low closed-as-done rate (a safe stop at the cap rather than a clean close). Version 1.3 changes the product to make that close easier, and has not been re-measured on a new held-out set. It does not replace connectors, a worktree runtime, or a weekly cost-per-accepted-change review.
+The honest verdict: the roadmap is the better essay. Closer 1.3 is the better thing to install if you already passed the test and want machinery the agent cannot talk past. On the 1.2 hook eval, after the close-path fixes, it is safer than a plain agent on false-done, unapproved push and budget overrun, but the main known weakness was a low closed-as-done rate (a safe stop at the cap rather than a clean close). Version 1.3 changes the product to make that close easier, and has not been re-measured on a new held-out set. Version 1.4 adds metered spend, a stale-proof checker, an approval queue and schedule rules; it is covered by unit tests, not by a new eval. It does not replace connectors, a worktree runtime, or a weekly cost-per-accepted-change review.
 
 <br>
 
@@ -335,6 +345,8 @@ The honest verdict: the roadmap is the better essay. Closer 1.3 is the better th
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/compare-dark.svg">
   <img src="assets/readme/compare-light.svg" alt="Comparison of plain Claude Code, the ralph-loop plugin, superpowers and Closer. Closer has all of: writes what done means first, proof per requirement, done blocked until checks pass, separate verifier pass, retry cap, guard on destructive commands, task state reloaded after compaction, few questions, works in chat apps. superpowers is stronger on full TDD and design method; Closer only partly covers it." width="100%">
 </picture>
+
+A wider side-by-side with OpenHands, SWE-agent, Aider, LangGraph and ralph-loop, with sources, is in [`docs/competitor-comparison.md`](docs/competitor-comparison.md).
 
 - **Plain Claude Code** has the parts: plan mode, `/goal` (a second model checks a condition you write), hooks, subagents, CLAUDE.md. You have to know they exist and wire them together. Closer does that wiring for you and adds the habits.
 - **[ralph-loop](https://github.com/anthropics/claude-plugins-official)** (official plugin) re-runs the same prompt until Claude prints an exact phrase or hits a maximum number of rounds. Great for a well-defined job with a mechanical finish line. It cannot tell "done" from "stuck", has no contract or proof, and nothing stops a destructive command.

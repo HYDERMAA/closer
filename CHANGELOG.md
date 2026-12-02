@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.4.0 - unreleased
+
+- Metered spend: the done gate and a new every-tool PreToolUse hook (`loop.py pretool`) read the
+  Claude Code session transcript (`transcript_path`) and add the assistant usage to the budget,
+  counting each message once and only after the budget started. `loop.py meter --transcript`
+  does the same for other runners. `budget --price-in/--price-out` (and cache prices, or
+  `CLOSER_PRICES`) turns tokens into cost. Caps use the larger of metered and reported usage.
+- Hard stop on every tool: once a cap is hit, the every-tool hook stops the loop and refuses
+  further tool calls in that session except reading (`CLOSER_BUDGET_LOCK=off` to turn off).
+  `loop.py reopen` (the person only) re-opens a loop after the cap is raised.
+- Action gate: MCP tools that send, post, reply, pay, refund, delete, deploy, merge, publish or
+  create an issue or release are asked about (`CLOSER_ACTION_ASK` / `CLOSER_ACTION_ALLOW` to tune).
+  Edit or Write on `.loop/loop.json` is refused.
+- Approval queue: unattended (`CLOSER_GUARD_MODE=deny`), a refused shell or MCP action is queued
+  under "Waiting for your yes" in `.loop/plan.md`. `loop.py approve A1`, `approve --action "..."`,
+  `decline` and `approvals`. An approval matches the exact action, is used once by default and
+  expires after 24 hours. The guard asks before the agent runs `approve`, `reopen`,
+  `approve-check-file`, raises or clears a cap, moves the schedule end, switches a Closer hook
+  off or writes `.loop/loop.json` by hand.
+- Fresh checker: an independent pass records a fingerprint of the project files; if they change
+  afterwards the pass is stale and the done gate asks for a new one. Passing declared checks
+  refresh it. `loop.py checker --isolated` (or `CLOSER_CHECKER_ISOLATED=1`) runs the checker in a
+  throwaway copy of the project; `CLOSER_CHECKS_ISOLATED=1` does the same for check commands.
+- Scheduling: `loop.py schedule --every --cron --window --until --max-wakes --lock --print`.
+  With a schedule, `heartbeat` runs one wake at a time (`STATUS: busy`), skips wakes outside the
+  window or too soon (exit 5), and stops as `stopped: schedule` with a handover at the end. The
+  done gate releases the wake lock when the turn ends; `loop.py release` does it by hand.
+  `heartbeat --lock` gives the lock without a schedule. The GitHub Action template gains a
+  concurrency group and handles the new statuses.
+- Fix: the loop's start time is read as local time, so wall-clock caps and the meter are right
+  outside UTC.
+
 ## 1.3.0 - 27 Nov 2026
 
 - One-step close: `loop.py close` (or `close done`) runs the locked check commands, records them

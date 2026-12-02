@@ -14,7 +14,12 @@ It reads the command Claude is about to run and answers:
   - nothing (the command runs as normal) for everything else, so it adds no prompts to normal work.
 
 Unattended runs: CLOSER_GUARD_MODE=deny turns every "ask" into "deny", so the run never stalls on a
-prompt; Claude gets the reason, skips that step and reports it. CLOSER_GUARD=off turns the guard off.
+prompt; Claude gets the reason, skips that step and reports it, and the action is queued in
+.loop/plan.md ("Waiting for your yes"). The person approves it with loop.py approve A1, or
+pre-approves an exact command with loop.py approve --action "...", and the next run may do it once.
+The agent cannot approve for itself: running loop.py approve, reopen, raising a budget cap,
+moving the schedule end, switching a Closer hook off or writing .loop/loop.json is asked about
+(denied when unattended). CLOSER_GUARD=off turns the guard off.
 Standard library only. A command can also be checked by hand: guard.py --check "git push -f".
 """
 import json
@@ -414,6 +419,58 @@ def _dest_is_protected(dest, name):
 
 
 
+SWITCHES = re.compile(r"\bCLOSER_(APPROVE_ACTIONS|APPROVE_CHECKS|GUARD|GATE|BUDGET_LOCK|TRUST_FILE)\s*=")
+
+
+def _loop():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import loop  # noqa: E402
+    return loop
+
+
+def loop_dir_for(cwd):
+    return os.environ.get("CLOSER_DIR") or os.path.join(cwd or os.getcwd(), ".loop")
+
+
+def _load_state(d):
+    try:
+        with open(os.path.join(d, "loop.json"), encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def self_approval(command, st):
+    """Reason if the agent is trying to approve, reopen or loosen its own loop, or None."""
+    if SWITCHES.search(command or ""):
+        return "switches off or bypasses a Closer safety switch"
+    lp = _loop()
+    for words in segments(command):
+        for i, w in enumerate(words):
+            if os.path.basename(w) in ("loop.py", "done_gate.py"):
+                rest = words[i + 1:]
+                while rest and rest[0] in ("--dir", "--cwd") and len(rest) > 1:
+                    rest = rest[2:]
+                why = lp.limits_change_reason(st, rest)
+                if why:
+                    return why
+                break
+    return None
+
+
+LOOP_FILE_WRITE = re.compile(r"(?:>>?|\btee\s+(?:-a\s+)?)\s*['\"]?\S*loop\.json\b")
+LOOP_FILE_VERB = re.compile(r"(?:^|[\s|&;(])(?:sed\s+-i|cp|mv|rm|truncate|install|ln|rsync|dd)\b|open\s*\(|write_text|write_bytes")
+
+
+def writes_loop_file(command):
+    """True if a shell command looks like it would write or remove .loop/loop.json by hand."""
+    if "loop.json" not in (command or ""):
+        return False
+    if LOOP_FILE_WRITE.search(command):
+        return True
+    return bool(LOOP_FILE_VERB.search(command))
+
+
 def decide(payload, mode=None):
     """Build the hook answer for a PreToolUse payload, or None to stay silent."""
     if os.environ.get("CLOSER_GUARD", "").lower() in ("off", "0", "false"):
@@ -422,7 +479,22 @@ def decide(payload, mode=None):
         return None
     cmd = (payload.get("tool_input") or {}).get("command") or ""
     cwd = payload.get("cwd") or os.getcwd()
+    d = loop_dir_for(cwd)
+    st = _load_state(d)
+    if not (isinstance(st, dict) and st.get("status") and "goal" in st):
+        st = None  # not a loop made by loop.py (or a broken one): only the plain guard applies
     hit = classify(cmd, cwd)
+    own = None
+    if not hit and st is not None:
+        try:
+            own = self_approval(cmd, st)
+        except Exception:
+            own = None
+        if own:
+            hit = ("ask", own + "; that is the person's call")
+        elif writes_loop_file(cmd):
+            hit = ("ask", "edits Closer's own loop file; only loop.py writes it")
+            own = hit[1]
     if not hit:
         rels = protected_rels(cwd)
         written = command_writes_protected(cmd, rels, cwd)
@@ -431,13 +503,31 @@ def decide(payload, mode=None):
         else:
             return None
     decision, why = hit
+    queued = None
+    if decision == "ask" and st is not None and not own:
+        try:
+            lp = _loop()
+            if lp.consume_approval(d, lp.action_key("bash", lp.norm_command(cmd))):
+                return None
+        except Exception:  # a guard must never crash the tool call
+            pass
     mode = (mode or os.environ.get("CLOSER_GUARD_MODE", "ask")).lower()
     if decision == "ask" and mode == "deny":
         decision = "deny"
+        if st is not None and not own:
+            try:
+                lp = _loop()
+                queued = lp.request_approval(d, "bash", lp.norm_command(cmd),
+                                             lp.action_key("bash", lp.norm_command(cmd)), why)
+            except Exception:
+                queued = None
     reason = (f"Closer guard: this is a one-way door ({why}). " +
               ("Get the person's yes first, or take a safe route (copy first, dry run, a non-destructive change)."
                if decision == "ask" else
                "Not allowed here. Take a safe route, or leave this step for the person and say so in your report."))
+    if queued:
+        reason += (f" Queued as {queued} in .loop/plan.md: the person can approve it with loop.py approve {queued}, "
+                   "and the next run may then do it once.")
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision,
                                    "permissionDecisionReason": reason}}
 
